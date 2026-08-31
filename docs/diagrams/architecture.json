@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Arche Forge — System Architecture",
+    "output": "architecture.html",
+    "quality_profile": "showcase",
+    "views": [
+      { "id": "write-path", "label": "Write path", "focus": ["users", "vercel", "astro", "actions", "auth", "db"], "note": "Every mutation goes through Astro Actions, which check the session before touching Postgres." },
+      { "id": "read-path", "label": "Read path", "focus": ["users", "vercel", "astro", "db"], "note": "Discovery pages read Postgres directly for speed — no action layer in the way." },
+      { "id": "media", "label": "Media storage", "focus": ["actions", "blob"], "note": "Screenshots and logos upload straight to Vercel Blob; only the URL is stored in Postgres." }
+    ]
+  },
+  "components": [
+    { "id": "users", "type": "external", "label": "Builders & Explorers", "sublabel": "browser", "pos": [40, 300], "size": [130, 60] },
+    { "id": "vercel", "type": "cloud", "label": "Vercel Edge", "sublabel": "CDN + SSR runtime", "pos": [250, 300], "size": [140, 60] },
+    { "id": "astro", "type": "frontend", "label": "Astro App", "sublabel": "SSR pages + React islands", "pos": [480, 300], "size": [150, 60] },
+    { "id": "actions", "type": "backend", "label": "Astro Actions", "sublabel": "typed server mutations", "pos": [720, 300], "size": [150, 60] },
+    { "id": "auth", "type": "security", "label": "Neon Auth", "sublabel": "session + identity", "pos": [720, 130], "size": [150, 64], "tag": "checked on every action" },
+    { "id": "db", "type": "database", "label": "Neon Postgres", "sublabel": "via Drizzle ORM", "pos": [960, 300], "size": [150, 60] },
+    { "id": "blob", "type": "cloud", "label": "Vercel Blob", "sublabel": "screenshots + logos", "pos": [720, 470], "size": [150, 60] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Vercel", "wraps": ["vercel", "astro", "actions", "blob"] },
+    { "kind": "region", "label": "Neon", "wraps": ["auth", "db"] }
+  ],
+  "connections": [
+    { "id": "users-to-vercel", "from": "users", "to": "vercel", "label": "HTTPS", "variant": "emphasis" },
+    { "id": "vercel-to-astro", "from": "vercel", "to": "astro", "label": "render" },
+    { "id": "astro-to-actions", "from": "astro", "to": "actions", "label": "invoke action", "variant": "emphasis" },
+    { "id": "astro-to-db", "from": "astro", "to": "db", "label": "SSR read query", "fromSide": "top", "toSide": "top", "via": [[555, 60], [1035, 60]] },
+    { "id": "actions-to-auth", "from": "actions", "to": "auth", "label": "verify session", "variant": "security" },
+    { "id": "actions-to-db", "from": "actions", "to": "db", "label": "insert / update", "variant": "emphasis" },
+    { "id": "actions-to-blob", "from": "actions", "to": "blob", "label": "upload image", "variant": "dashed", "labelDy": 24 }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "Edge & Rendering", "items": ["Vercel Edge fronts every request", "Astro renders SEO-critical pages server-side, hydrating React islands only where a page is interactive"] },
+    { "dot": "emerald", "title": "One Write Path", "items": ["Astro Actions are the only mutation layer — typed, validated server functions", "Discovery pages skip Actions and query Postgres directly for speed"] },
+    { "dot": "rose", "title": "Identity & Storage", "items": ["Neon Auth issues the session every Action checks before writing", "Vercel Blob stores screenshots/logos; Postgres holds only the resulting URL"] }
+  ]
+}

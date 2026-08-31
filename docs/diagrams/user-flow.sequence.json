@@ -1,0 +1,211 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Arche Forge \u2014 Core User Flow",
+    "output": "user-flow.html",
+    "viewBox": [
+      1085,
+      500
+    ],
+    "quality_profile": "showcase",
+    "views": [
+      {
+        "id": "submit",
+        "label": "Submit a project",
+        "focus": [
+          "builder",
+          "astro",
+          "actions",
+          "db"
+        ],
+        "note": "Auto-publish \u2014 no review gate before it's live."
+      },
+      {
+        "id": "community",
+        "label": "Discover, comment, test",
+        "focus": [
+          "explorer",
+          "tester",
+          "astro"
+        ],
+        "note": "Discovery reads Postgres directly; comments post optimistically; a tester responds to an open request directly."
+      }
+    ]
+  },
+  "participants": [
+    {
+      "id": "builder",
+      "type": "external",
+      "label": "Builder",
+      "sublabel": "signed in"
+    },
+    {
+      "id": "explorer",
+      "type": "external",
+      "label": "Explorer",
+      "sublabel": "another user"
+    },
+    {
+      "id": "tester",
+      "type": "external",
+      "label": "Tester",
+      "sublabel": "community"
+    },
+    {
+      "id": "astro",
+      "type": "frontend",
+      "label": "Astro App",
+      "sublabel": "pages + islands"
+    },
+    {
+      "id": "actions",
+      "type": "backend",
+      "label": "Astro Actions",
+      "sublabel": "server mutations"
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "Neon Postgres",
+      "sublabel": "via Drizzle"
+    }
+  ],
+  "segments": [
+    {
+      "from": 160,
+      "to": 268,
+      "label": "Submit"
+    },
+    {
+      "from": 276,
+      "to": 408,
+      "label": "Community"
+    }
+  ],
+  "messages": [
+    {
+      "id": "open-submit",
+      "from": "builder",
+      "to": "astro",
+      "y": 178,
+      "label": "open submit form",
+      "variant": "default"
+    },
+    {
+      "id": "submit-project",
+      "from": "astro",
+      "to": "actions",
+      "y": 206,
+      "label": "submitProject()",
+      "variant": "emphasis"
+    },
+    {
+      "id": "insert-project",
+      "from": "actions",
+      "to": "db",
+      "y": 234,
+      "label": "insert project + tags",
+      "variant": "default"
+    },
+    {
+      "id": "redirect-detail",
+      "from": "astro",
+      "to": "builder",
+      "y": 262,
+      "label": "redirect to project page",
+      "variant": "return"
+    },
+    {
+      "id": "browse-projects",
+      "from": "explorer",
+      "to": "astro",
+      "y": 300,
+      "label": "browse /projects (reads Postgres)",
+      "variant": "default"
+    },
+    {
+      "id": "post-comment",
+      "from": "explorer",
+      "to": "astro",
+      "y": 328,
+      "label": "post comment",
+      "variant": "emphasis"
+    },
+    {
+      "id": "comment-shown",
+      "from": "astro",
+      "to": "explorer",
+      "y": 356,
+      "label": "comment shown (optimistic)",
+      "variant": "return"
+    },
+    {
+      "id": "submit-report",
+      "from": "tester",
+      "to": "astro",
+      "y": 384,
+      "label": "submit test report",
+      "variant": "emphasis"
+    },
+    {
+      "id": "report-confirmed",
+      "from": "astro",
+      "to": "tester",
+      "y": 412,
+      "label": "report confirmed",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "astro",
+      "from": 174,
+      "to": 418,
+      "type": "frontend"
+    },
+    {
+      "participant": "actions",
+      "from": 202,
+      "to": 240,
+      "type": "backend"
+    },
+    {
+      "participant": "db",
+      "from": 230,
+      "to": 240,
+      "type": "database"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "One Hub, Three Actors",
+      "items": [
+        "Every human interaction routes through the Astro app \u2014 no direct client calls to Actions or Postgres",
+        "Astro Actions are the only write path; SSR pages read Postgres directly for fast discovery",
+        "Neon Auth gates every action via session middleware (omitted per-call for clarity)"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Four Core Loops",
+      "items": [
+        "Submit: goes live immediately, no review gate",
+        "Discover: reads Postgres directly, no action layer",
+        "Feedback: comments post with an optimistic UI update",
+        "Testing: a tester responds to an open request directly \u2014 no matching step"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Traced To The Issues",
+      "items": [
+        "Submit \u2192 issues #7-#10",
+        "Discover \u2192 issues #11-#15",
+        "Feedback \u2192 issues #16-#18",
+        "Testing \u2192 issues #26-#29"
+      ]
+    }
+  ]
+}

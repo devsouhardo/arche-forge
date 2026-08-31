@@ -34,6 +34,14 @@ Example: `issue-7-submit-project-action`. Branch off `main`, always.
   person (or agent) reading the issue is misled.
 - Stay inside "Out of Scope" — if you find yourself wanting to do one of those
   things, file a new issue instead of expanding this one.
+- Hit a blocker (missing dependency, external decision needed, something the
+  issue assumed exists but doesn't) or find necessary follow-up work you can't
+  fold into this issue's scope? **Open a new issue for it** — same shape as
+  any issue (Context, Task, Implementation Plan, Acceptance Criteria, Out of
+  Scope, References), correct milestone/labels, and set the dependency link
+  (`Blocked by` / `blocking`) in the sidebar if this issue can't finish
+  without it. Comment on the current issue linking the new one before
+  continuing — don't just work around the blocker silently.
 - Before opening a PR, **check off every Acceptance Criteria box on the issue
   that's actually satisfied.** Don't check a box speculatively — this is the
   record, for yourself and anyone reading the issue later, of what's really done.

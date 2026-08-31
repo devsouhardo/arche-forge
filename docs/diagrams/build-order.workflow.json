@@ -1,0 +1,208 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Arche Forge \u2014 Milestone Build Order",
+    "output": "build-order.html",
+    "quality_profile": "showcase",
+    "views": [
+      {
+        "id": "foundation-gate",
+        "label": "Foundation gate",
+        "focus": [
+          "m0"
+        ],
+        "note": "M0 blocks all 37 other issues \u2014 nothing else can start until it closes."
+      },
+      {
+        "id": "full-path",
+        "label": "Full build order",
+        "focus": [
+          "m0",
+          "m1",
+          "m2",
+          "m3",
+          "m4",
+          "m5",
+          "m6"
+        ],
+        "note": "The documented MVP build order, M0 through M6."
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "build",
+      "label": "Core Build"
+    },
+    {
+      "id": "launch",
+      "label": "Launch"
+    }
+  ],
+  "phases": [
+    {
+      "id": "foundation",
+      "label": "Foundation",
+      "fromCol": 0,
+      "toCol": 0,
+      "variant": "emphasis"
+    },
+    {
+      "id": "features",
+      "label": "Core Features",
+      "fromCol": 1,
+      "toCol": 3
+    },
+    {
+      "id": "operate",
+      "label": "Extend & Operate",
+      "fromCol": 4,
+      "toCol": 5
+    }
+  ],
+  "mainPath": [
+    "m0",
+    "m1",
+    "m2",
+    "m3",
+    "m4",
+    "m5",
+    "m6"
+  ],
+  "nodes": [
+    {
+      "id": "m0",
+      "lane": "build",
+      "col": 0,
+      "type": "backend",
+      "label": "Foundation & Design",
+      "sublabel": "Astro \u00b7 Neon \u00b7 Auth",
+      "tag": "M0 \u00b7 6 issues",
+      "width": 150
+    },
+    {
+      "id": "m1",
+      "lane": "build",
+      "col": 1,
+      "type": "frontend",
+      "label": "Submission & Discovery",
+      "sublabel": "submit \u00b7 browse \u00b7 search",
+      "tag": "M1 \u00b7 9 issues",
+      "width": 150
+    },
+    {
+      "id": "m2",
+      "lane": "build",
+      "col": 2,
+      "type": "frontend",
+      "label": "Profiles & Community",
+      "sublabel": "comments \u00b7 likes",
+      "tag": "M2 \u00b7 6 issues",
+      "width": 150
+    },
+    {
+      "id": "m3",
+      "lane": "build",
+      "col": 3,
+      "type": "frontend",
+      "label": "WIP Feedback Hub",
+      "sublabel": "updates \u00b7 feedback",
+      "tag": "M3 \u00b7 4 issues",
+      "width": 150
+    },
+    {
+      "id": "m4",
+      "lane": "build",
+      "col": 4,
+      "type": "frontend",
+      "label": "Testing Hub",
+      "sublabel": "requests \u00b7 reports",
+      "tag": "M4 \u00b7 4 issues",
+      "width": 150
+    },
+    {
+      "id": "m5",
+      "lane": "build",
+      "col": 5,
+      "type": "security",
+      "label": "Reputation & Admin",
+      "sublabel": "scoring \u00b7 moderation",
+      "tag": "M5 \u00b7 5 issues",
+      "width": 150
+    },
+    {
+      "id": "m6",
+      "lane": "launch",
+      "col": 5,
+      "type": "cloud",
+      "label": "Polish & Launch",
+      "sublabel": "counters \u00b7 SEO \u00b7 QA",
+      "tag": "M6 \u00b7 4 issues",
+      "width": 150
+    }
+  ],
+  "edges": [
+    {
+      "from": "m0",
+      "to": "m1",
+      "variant": "emphasis"
+    },
+    {
+      "from": "m1",
+      "to": "m2",
+      "variant": "emphasis"
+    },
+    {
+      "from": "m2",
+      "to": "m3",
+      "variant": "emphasis"
+    },
+    {
+      "from": "m3",
+      "to": "m4",
+      "variant": "emphasis"
+    },
+    {
+      "from": "m4",
+      "to": "m5",
+      "variant": "emphasis"
+    },
+    {
+      "from": "m5",
+      "to": "m6",
+      "variant": "emphasis",
+      "route": "drop",
+      "fromSide": "bottom",
+      "toSide": "top"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Two Independent Owners",
+      "items": [
+        "sou-hardo owns infra, DB, auth, design primitives, and every server action",
+        "nasifsafwan owns every page/island built on top, plus final polish",
+        "Both queue off the same milestone order"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Nothing Starts Early",
+      "items": [
+        "M0 blocks all 37 other issues",
+        "Each issue's GitHub \"Blocked by\" list enforces this at the ticket level",
+        "Milestones close in order, M0 through M6"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "38 Issues, 7 Milestones",
+      "items": [
+        "6 + 9 + 6 + 4 + 4 + 5 + 4 issues across M0-M6",
+        "Every issue links back to CONTRIBUTING.md's PR workflow"
+      ]
+    }
+  ]
+}
