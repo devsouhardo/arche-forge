@@ -176,33 +176,5 @@
       "fromSide": "bottom",
       "toSide": "top"
     }
-  ],
-  "cards": [
-    {
-      "dot": "cyan",
-      "title": "Two Independent Owners",
-      "items": [
-        "sou-hardo owns infra, DB, auth, design primitives, and every server action",
-        "nasifsafwan owns every page/island built on top, plus final polish",
-        "Both queue off the same milestone order"
-      ]
-    },
-    {
-      "dot": "emerald",
-      "title": "Nothing Starts Early",
-      "items": [
-        "M0 blocks all 37 other issues",
-        "Each issue's GitHub \"Blocked by\" list enforces this at the ticket level",
-        "Milestones close in order, M0 through M6"
-      ]
-    },
-    {
-      "dot": "amber",
-      "title": "38 Issues, 7 Milestones",
-      "items": [
-        "6 + 9 + 6 + 4 + 4 + 5 + 4 issues across M0-M6",
-        "Every issue links back to CONTRIBUTING.md's PR workflow"
-      ]
-    }
   ]
 }

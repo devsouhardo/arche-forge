@@ -5409,43 +5409,7 @@
 
     <!-- Info Cards -->
     <div class="cards">
-      <div class="card">
-        <div class="card-header">
-          <div class="card-dot cyan"></div>
-          <h3>One Hub, Three Actors</h3>
-        </div>
-        <ul>
-          <li>&bull; Every human interaction routes through the Astro app — no direct client calls to Actions or Postgres</li>
-          <li>&bull; Astro Actions are the only write path; SSR pages read Postgres directly for fast discovery</li>
-          <li>&bull; Neon Auth gates every action via session middleware (omitted per-call for clarity)</li>
-        </ul>
-      </div>
 
-      <div class="card">
-        <div class="card-header">
-          <div class="card-dot emerald"></div>
-          <h3>Four Core Loops</h3>
-        </div>
-        <ul>
-          <li>&bull; Submit: goes live immediately, no review gate</li>
-          <li>&bull; Discover: reads Postgres directly, no action layer</li>
-          <li>&bull; Feedback: comments post with an optimistic UI update</li>
-          <li>&bull; Testing: a tester responds to an open request directly — no matching step</li>
-        </ul>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div class="card-dot amber"></div>
-          <h3>Traced To The Issues</h3>
-        </div>
-        <ul>
-          <li>&bull; Submit → issues #7-#10</li>
-          <li>&bull; Discover → issues #11-#15</li>
-          <li>&bull; Feedback → issues #16-#18</li>
-          <li>&bull; Testing → issues #26-#29</li>
-        </ul>
-      </div>
     </div>
 
   </div>
