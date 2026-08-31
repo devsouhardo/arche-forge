@@ -1,11 +1,8 @@
 <p align="center">
-  <img src="docs/design/logo.png" alt="" width="140">
+  <img src="docs/design/logo.png" alt="" width="220">
 </p>
 <p align="center">
   <img src="docs/design/wordmark.png" alt="Arché Forge" width="360">
-</p>
-<p align="center">
-  <img src="docs/design/tagline.png" alt="Build. Share. Get seen." width="560">
 </p>
 
 # Arche Forge
@@ -82,3 +79,7 @@ branch naming, the PR template, merge policy — is in
 - [`docs/design.md`](docs/design.md) — design system
 - [`docs/arche-forge-plan.md`](docs/arche-forge-plan.md) — stack, data model, build order, verification plan
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — issue-to-merge workflow
+
+<p align="center">
+  <img src="docs/design/tagline.png" alt="Build. Share. Get seen." width="560">
+</p>
