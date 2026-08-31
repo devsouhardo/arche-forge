@@ -1,10 +1,14 @@
 <p align="center">
-  <img src="docs/design/logo.png" alt="Arche Forge" width="160">
+  <img src="docs/design/logo.png" alt="" width="140">
+</p>
+<p align="center">
+  <img src="docs/design/wordmark.png" alt="Arché Forge" width="360">
+</p>
+<p align="center">
+  <img src="docs/design/tagline.png" alt="Build. Share. Get seen." width="560">
 </p>
 
 # Arche Forge
-
-**Build. Share. Get seen.**
 
 A discovery and collaboration platform for developers — not another code host.
 Submit a project (released, beta, WIP, or seeking testers), get discovered,
