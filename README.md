@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/design/logo.png" alt="Arche Forge" width="160">
+</p>
+
 # Arche Forge
 
 **Build. Share. Get seen.**
