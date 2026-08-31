@@ -12,7 +12,7 @@ jobs:
   sweep:
     runs-on: ubuntu-latest
     steps:
-      - name: Remove `blocked` label once every "Depends on: #N" issue is closed
+      - name: 'Remove blocked label once every "Depends on: #N" issue is closed'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
