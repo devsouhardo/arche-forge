@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arche Forge: Pre-Code Planning Pack</title>
+<style>
+  :root{
+    --bg:#000; --fg:#fff; --dim:#9a9a9a; --line:#2a2a2a; --panel:#0d0d0d;
+    --in:#4ade80; --warn:#fbbf24; --bad:#f87171; --info:#60a5fa; --vio:#c084fc; --brand:#E8623D;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  main{max-width:1000px;margin:0 auto;padding:28px 18px 80px}
+  h1{font-size:25px;margin:0 0 4px}
+  h2{font-size:19px;margin:46px 0 10px;padding-top:20px;border-top:1px solid var(--line)}
+  h3{font-size:15px;margin:22px 0 6px}
+  p{margin:8px 0;max-width:80ch}
+  .dim{color:var(--dim)}
+  .tag{display:inline-block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:1px 8px;border:1px solid var(--line);border-radius:3px;color:var(--dim);margin-right:6px}
+  .in{color:var(--in)} .warn{color:var(--warn)} .bad{color:var(--bad)} .info{color:var(--info)} .vio{color:var(--vio)} .brand{color:var(--brand)}
+  table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+  th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--dim);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin:12px 0}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:720px){.cols{grid-template-columns:1fr}}
+  svg{display:block;width:100%;height:auto;margin:14px 0}
+  svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  code{background:#161616;border:1px solid var(--line);border-radius:3px;padding:1px 5px;font-size:13px}
+  pre{background:#0d0d0d;border:1px solid var(--line);border-radius:6px;padding:12px;overflow-x:auto;font-size:13px;line-height:1.5}
+  ul{margin:6px 0;padding-left:22px}
+  li{margin:4px 0}
+  .strike{color:var(--dim);text-decoration:line-through}
+  .kpi{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}
+  .kpi div{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 14px;flex:1;min-width:170px}
+  .kpi b{display:block;font-size:17px}
+  .kpi span{font-size:12px;color:var(--dim)}
+  .toc{font-size:14px;color:var(--dim);margin:14px 0;line-height:2}
+  .toc a{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line);margin-right:10px;white-space:nowrap}
+  .num{color:var(--dim);font-size:13px;margin-right:4px}
+  .diagrams{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin:12px 0}
+  @media(max-width:820px){.diagrams{grid-template-columns:1fr}}
+  .diagrams a{display:block;text-decoration:none;color:var(--fg)}
+  .diagrams img{width:100%;border-radius:6px;border:1px solid var(--line);display:block}
+  .diagrams figcaption{font-size:12.5px;color:var(--dim);margin-top:6px}
+  .swatch{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<main>
+
+<h1>Arche Forge</h1>
+<p class="dim">Pre-code planning pack. Everything decided before the first line of code: the problem, the product, the system design in three diagram views, the data model, the folder structure, the brand system, and the build order.</p>
+<span class="tag">developer discovery platform</span><span class="tag">Astro + Neon</span><span class="tag">planning v1</span>
+
+<div class="toc">
+  <a href="#problem">1 Problem</a>
+  <a href="#solution">2 Solution</a>
+  <a href="#product">3 Product</a>
+  <a href="#users">4 Users</a>
+  <a href="#scope">5 Scope</a>
+  <a href="#diagrams">6 System diagrams</a>
+  <a href="#stack">7 Stack decisions</a>
+  <a href="#data">8 Data model</a>
+  <a href="#structure">9 Folder structure</a>
+  <a href="#design">10 Brand & design system</a>
+  <a href="#roadmap">11 Build order</a>
+  <a href="#risks">12 Risks</a>
+  <a href="#acceptance">13 Verification</a>
+</div>
+
+<div class="panel">
+<p style="margin:0"><b>Companion documents:</b>
+<a href="product.md"><code>docs/product.md</code></a> (full product spec) ·
+<a href="design.md"><code>docs/design.md</code></a> (full design system) ·
+<a href="arche-forge-plan.md"><code>docs/arche-forge-plan.md</code></a> (schema, folder layout, build order).
+Interactive system diagrams are linked in <a href="#diagrams">section 6</a>. Mockup + brand assets live in <a href="design/"><code>docs/design/</code></a>.</p>
+</div>
+
+<!-- ================= 1 PROBLEM ================= -->
+<h2 id="problem"><span class="num">1</span>The problem</h2>
+
+<p>Indie devs and hobbyists ship side projects constantly and nobody sees them. GitHub is where the code lives, but a repo is not a place people discover, react to, or offer to test. The result: finished projects sit unseen, half-built projects get no feedback while they're still cheap to change, and builders who want testers have no pool to ask.</p>
+
+<svg viewBox="0 0 960 170" role="img" aria-label="Where visibility gets lost">
+  <defs><marker id="a1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#9a9a9a"/></marker></defs>
+  <g font-size="13" fill="#fff" text-anchor="middle">
+    <rect x="10" y="30" width="180" height="52" rx="6" fill="#0d0d0d" stroke="#4ade80"/>
+    <text x="100" y="52">Project built</text><text x="100" y="70" fill="#9a9a9a" font-size="11">or half-built</text>
+    <rect x="250" y="30" width="180" height="52" rx="6" fill="#0d0d0d" stroke="#2a2a2a"/>
+    <text x="340" y="52">Pushed to GitHub</text><text x="340" y="70" fill="#9a9a9a" font-size="11">code lives here</text>
+    <rect x="490" y="30" width="220" height="52" rx="6" fill="#0d0d0d" stroke="#f87171"/>
+    <text x="600" y="52" fill="#f87171">No audience finds it</text><text x="600" y="70" fill="#9a9a9a" font-size="11">a repo isn't a discovery surface</text>
+    <rect x="750" y="30" width="200" height="52" rx="6" fill="#0d0d0d" stroke="#2a2a2a"/>
+    <text x="850" y="52">No feedback, no testers</text><text x="850" y="70" fill="#9a9a9a" font-size="11">nobody to ask</text>
+  </g>
+  <g stroke="#9a9a9a" fill="none" marker-end="url(#a1)">
+    <line x1="190" y1="56" x2="246" y2="56"/>
+    <line x1="430" y1="56" x2="486" y2="56"/>
+    <line x1="710" y1="56" x2="746" y2="56"/>
+  </g>
+  <text x="480" y="130" fill="#9a9a9a" font-size="13" text-anchor="middle">GitHub is a code host, not a discovery layer. Builders need a place to send people once something is</text>
+  <text x="480" y="150" fill="#fff" font-size="13" text-anchor="middle">built or half-built, to get an audience, feedback, and testers, with a backlink to the real thing.</text>
+</svg>
+
+<div class="panel">
+<p style="margin:0"><b>Brand framing:</b> a blacksmith's forge — you bring raw ideas here to be shaped into something shipped. Tagline: <span class="brand">"Build. Share. Get seen."</span></p>
+</div>
+
+<!-- ================= 2 SOLUTION ================= -->
+<h2 id="solution"><span class="num">2</span>How we solve it</h2>
+
+<p>Not a code host, a discovery and collaboration layer that sits next to GitHub. Four moves, each answering one of the problem's failure modes.</p>
+
+<svg viewBox="0 0 960 250" role="img" aria-label="Problem to solution mapping">
+  <defs><marker id="s1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#9a9a9a"/></marker></defs>
+  <text x="215" y="24" fill="#f87171" font-size="13" text-anchor="middle">THE PROBLEM</text>
+  <text x="705" y="24" fill="#4ade80" font-size="13" text-anchor="middle">THE MOVE</text>
+  <g font-size="13" text-anchor="middle">
+    <rect x="10" y="40" width="410" height="52" rx="6" fill="#0d0d0d" stroke="#f87171"/>
+    <text x="215" y="62" fill="#fff">Finished work has no discovery surface</text>
+    <text x="215" y="80" fill="#9a9a9a" font-size="11">a repo isn't browsable by category or stack</text>
+    <rect x="500" y="40" width="450" height="52" rx="6" fill="#0d0d0d" stroke="#4ade80"/>
+    <text x="725" y="62" fill="#4ade80">Discovery Engine</text>
+    <text x="725" y="80" fill="#9a9a9a" font-size="11">browse by category/stack, search, featured + trending</text>
+    <rect x="10" y="112" width="410" height="52" rx="6" fill="#0d0d0d" stroke="#f87171"/>
+    <text x="215" y="134" fill="#fff">Half-built work gets no feedback</text>
+    <text x="215" y="152" fill="#9a9a9a" font-size="11">too early for a launch, too late to work alone</text>
+    <rect x="500" y="112" width="450" height="52" rx="6" fill="#0d0d0d" stroke="#4ade80"/>
+    <text x="725" y="134" fill="#4ade80">WIP Feedback Hub</text>
+    <text x="725" y="152" fill="#9a9a9a" font-size="11">post progress updates, community comments, track over time</text>
+    <rect x="10" y="184" width="410" height="52" rx="6" fill="#0d0d0d" stroke="#f87171"/>
+    <text x="215" y="206" fill="#fff">No pool of testers to ask</text>
+    <text x="215" y="224" fill="#9a9a9a" font-size="11">friends and family run out fast</text>
+    <rect x="500" y="184" width="450" height="52" rx="6" fill="#0d0d0d" stroke="#4ade80"/>
+    <text x="725" y="206" fill="#4ade80">Testing Hub</text>
+    <text x="725" y="224" fill="#9a9a9a" font-size="11">open a request, community claims it, bug/UX reports come back</text>
+  </g>
+  <g stroke="#9a9a9a" fill="none" marker-end="url(#s1)">
+    <line x1="420" y1="66" x2="496" y2="66"/>
+    <line x1="420" y1="138" x2="496" y2="138"/>
+    <line x1="420" y1="210" x2="496" y2="210"/>
+  </g>
+</svg>
+
+<p>The connective tissue across all three: <b class="in">creator profiles</b> (portfolio of projects, feedback given, tests completed) and a <b class="warn">reputation score</b> that rewards contribution, not just posting — so giving feedback and testing other people's work is worth as much as shipping your own.</p>
+
+<!-- ================= 3 PRODUCT ================= -->
+<h2 id="product"><span class="num">3</span>Product definition</h2>
+
+<p>A discovery + collaboration platform for developers: submit a project (Released, Beta, WIP, or Seeking Testers), get discovered by category/stack/search, get feedback while it's still unfinished, get community testers, and build a reputation for contributing back.</p>
+
+<p><b>What it is not:</b> a code host. No repo browsing, no file storage beyond screenshots/logos, no CI. Every project page exists to send traffic <i>out</i>, back to the real site or repo.</p>
+
+<h3>Success signals</h3>
+<div class="kpi">
+  <div><b class="in">Projects submitted</b><span>primary supply metric</span></div>
+  <div><b>Click-throughs</b><span>traffic sent back to the real site — the whole pitch to builders</span></div>
+  <div><b>WIP comments / project</b><span>is the feedback hub actually used pre-launch</span></div>
+  <div><b>Test requests claimed</b><span>% of open requests a tester picks up</span></div>
+  <div><b>Reputation distribution</b><span>contribution spread beyond the top few accounts</span></div>
+</div>
+
+<!-- ================= 4 USERS ================= -->
+<h2 id="users"><span class="num">4</span>Users</h2>
+
+<table>
+<tr><th>Persona</th><th>Uses the product to</th><th>Cares about</th></tr>
+<tr><td><b>Builders</b></td><td>Submit projects, post WIP updates, request testers, watch analytics</td><td>Getting seen, feedback while it's cheap to change, a backlink that actually sends traffic</td></tr>
+<tr><td><b>Explorers</b></td><td>Browse/search for interesting tools, comment, claim test requests, bookmark, follow</td><td>Finding things worth using or testing; often the same people as Builders, different hat</td></tr>
+</table>
+
+<!-- ================= 5 SCOPE ================= -->
+<h2 id="scope"><span class="num">5</span>Scope: what v1 builds vs. defers</h2>
+
+<p>Auto-publish, not a review gate: projects go live immediately on submission. Moderation is a post-hoc report queue, not a pre-publish blocker — see <code>arche-forge-plan.md</code> for why.</p>
+
+<div class="cols">
+<div class="panel">
+<h3 style="margin-top:0">v1 builds</h3>
+<ul>
+  <li>Project submission, auto-publish, status field (released/beta/wip/seeking_testers)</li>
+  <li>Discovery: browse by category/stack, search, featured + trending</li>
+  <li>Project detail pages: SEO metadata, OpenGraph, JSON-LD, sitemap</li>
+  <li>Creator profiles: submitted projects, feedback given, testing participation</li>
+  <li>Community layer: comments, likes, bookmarks, follows</li>
+  <li>WIP Feedback Hub: progress updates + comment threads</li>
+  <li>Testing Hub: open requests, claim, bug/UX reports</li>
+  <li>Reputation: computed weighted score, recalculated on write</li>
+  <li>Admin dashboard: moderation queue, flag/unpublish, featured toggle</li>
+</ul>
+</div>
+<div class="panel">
+<h3 style="margin-top:0">Deliberately cut from v1</h3>
+<ul>
+  <li><span class="strike">Pre-publish moderation gate</span> <span class="dim">auto-publish + post-hoc reports instead</span></li>
+  <li><span class="strike">Analytics event pipeline</span> <span class="dim">counters on the row, not a logged events table</span></li>
+  <li><span class="strike">Configurable reputation engine</span> <span class="dim">fixed formula, not an admin setting</span></li>
+  <li><span class="strike">Real-time features</span> <span class="dim">chat, presence — comments stay async/refresh-driven</span></li>
+  <li><span class="strike">Repo browsing / file storage / CI</span> <span class="dim">out of scope permanently, not just v1</span></li>
+  <li><span class="strike">Tester matching algorithm</span> <span class="dim">a request is a row a tester claims</span></li>
+</ul>
+</div>
+</div>
+
+<!-- ================= 6 DIAGRAMS ================= -->
+<h2 id="diagrams"><span class="num">6</span>System design in three views</h2>
+
+<p>Each diagram is also a self-contained interactive HTML file: pan/zoom, light/dark, guided views. Click a thumbnail to open the live version.</p>
+
+<div class="diagrams">
+<figure>
+  <a href="diagrams/architecture.html"><img src="diagrams/architecture.png" alt="System architecture diagram"></a>
+  <figcaption><b>Architecture</b> — Astro on Vercel, React islands, Astro Actions as the one write path, Neon Postgres + Neon Auth, Vercel Blob for images.</figcaption>
+</figure>
+<figure>
+  <a href="diagrams/user-flow.html"><img src="diagrams/user-flow.png" alt="Core user flow diagram"></a>
+  <figcaption><b>User flow</b> — submit → discover → comment → test, traced through Astro App, Actions, and Postgres.</figcaption>
+</figure>
+<figure>
+  <a href="diagrams/build-order.html"><img src="diagrams/build-order.png" alt="Milestone build order diagram"></a>
+  <figcaption><b>Build order</b> — M0 → M6, why M0 blocks everything else, how issues split across two devs.</figcaption>
+</figure>
+</div>
+
+<h3>6.1 Architecture, in short</h3>
+<p>Three read/write paths through the same shape: writes go <code>Astro App → Astro Actions → Neon Auth (session check) → Drizzle → Neon Postgres</code>; discovery reads hit Postgres directly, no action layer in the way, because browse/search pages need to be fast and have nothing to authorize; media uploads (screenshots, logos) go straight from Actions to Vercel Blob, and only the resulting URL is stored in Postgres.</p>
+
+<h3>6.2 Core user flow, in short</h3>
+<p>Two traced paths: a signed-in Builder opens the submit form, the action writes the row, it's live immediately (no approval step). Separately, an Explorer discovers it via a direct Postgres read, comments post through Actions, and a Tester claims an open test request the same way.</p>
+
+<!-- ================= 7 STACK ================= -->
+<h2 id="stack"><span class="num">7</span>Stack decisions</h2>
+
+<table>
+<tr><th>Layer</th><th>Choice</th><th>Why this and not the alternative</th></tr>
+<tr><td>Framework</td><td><b>Astro (SSR, <code>@astrojs/vercel</code>)</b></td><td>SEO is the product's pitch to builders — Astro ships minimal JS by default and renders project pages server-side with real meta tags.</td></tr>
+<tr><td>Interactivity</td><td><b>React islands</b></td><td>Only the pieces that need client state (comments, likes, bookmarks, forms, dashboards) ship JS; everything else stays static HTML.</td></tr>
+<tr><td>Mutations</td><td><b>Astro Actions</b>, not hand-rolled <code>/api/*</code></td><td>Native, typed server functions callable from islands — no separate API layer to design or maintain.</td></tr>
+<tr><td>Database</td><td><b>Neon (serverless Postgres)</b></td><td>Works with Vercel's serverless functions without a connection-pooling problem.</td></tr>
+<tr><td>ORM</td><td><b>Drizzle</b></td><td>Lighter than Prisma, no binary engine, plays well with Neon's serverless driver.</td></tr>
+<tr><td>Auth</td><td><b>Neon Auth</b></td><td>Same vendor as the database, one less integration to wire and secure.</td></tr>
+<tr><td>Media storage</td><td><b>Vercel Blob</b></td><td>Screenshots/logos only; already on Vercel, no new vendor.</td></tr>
+<tr><td>Deploy</td><td><b>Vercel</b></td><td>One deploy surface for the Astro app, actions, and blob storage.</td></tr>
+</table>
+
+<!-- ================= 8 DATA ================= -->
+<h2 id="data"><span class="num">8</span>Data model</h2>
+
+<p>Full schema: one file, <code>src/db/schema.ts</code> (Drizzle). Polymorphic tables collapse what would otherwise be near-duplicate tables — <code>comments</code> and <code>likes</code> each cover every commentable/likeable type via a <code>target_type</code> column, instead of one table per feature.</p>
+
+<svg viewBox="0 0 960 300" role="img" aria-label="Entity relationships">
+  <g font-size="12.5" text-anchor="middle">
+    <g fill="#fff">
+      <rect x="20" y="20" width="120" height="40" rx="6" fill="#0d0d0d" stroke="#f87171"/><text x="80" y="45">users</text>
+      <rect x="20" y="90" width="120" height="40" rx="6" fill="#0d0d0d" stroke="#2a2a2a"/><text x="80" y="115">profiles</text>
+      <rect x="230" y="90" width="140" height="40" rx="6" fill="#0d0d0d" stroke="#4ade80"/><text x="300" y="115">projects</text>
+      <rect x="230" y="20" width="140" height="40" rx="6" fill="#0d0d0d" stroke="#2a2a2a"/><text x="300" y="45">tags / project_tags</text>
+      <rect x="440" y="20" width="140" height="40" rx="6" fill="#0d0d0d" stroke="#2a2a2a"/><text x="510" y="45">wip_updates</text>
+      <rect x="440" y="90" width="140" height="40" rx="6" fill="#0d0d0d" stroke="#fbbf24"/><text x="510" y="115">test_requests</text>
+      <rect x="650" y="90" width="140" height="40" rx="6" fill="#0d0d0d" stroke="#2a2a2a"/><text x="720" y="115">test_reports</text>
+      <rect x="440" y="160" width="140" height="40" rx="6" fill="#0d0d0d" stroke="#60a5fa"/><text x="510" y="185">comments</text>
+      <rect x="650" y="160" width="140" height="40" rx="6" fill="#0d0d0d" stroke="#60a5fa"/><text x="720" y="185">likes</text>
+      <rect x="230" y="160" width="140" height="40" rx="6" fill="#0d0d0d" stroke="#2a2a2a"/><text x="300" y="185">bookmarks</text>
+      <rect x="20" y="160" width="120" height="40" rx="6" fill="#0d0d0d" stroke="#2a2a2a"/><text x="80" y="185">follows</text>
+      <rect x="440" y="230" width="140" height="40" rx="6" fill="#0d0d0d" stroke="#f87171"/><text x="510" y="255">reports</text>
+    </g>
+    <g stroke="#2a2a2a" fill="none">
+      <line x1="80" y1="60" x2="80" y2="86"/>
+      <line x1="140" y1="110" x2="226" y2="110"/>
+      <line x1="370" y1="40" x2="436" y2="40"/>
+      <line x1="300" y1="60" x2="300" y2="86"/>
+      <line x1="370" y1="100" x2="436" y2="55"/>
+      <line x1="370" y1="115" x2="436" y2="115"/>
+      <line x1="580" y1="110" x2="646" y2="110"/>
+      <line x1="80" y1="130" x2="80" y2="156"/>
+      <line x1="140" y1="180" x2="226" y2="180"/>
+      <line x1="370" y1="130" x2="510" y2="156"/>
+      <line x1="580" y1="180" x2="646" y2="180"/>
+      <line x1="510" y1="200" x2="510" y2="226"/>
+    </g>
+  </g>
+  <text x="20" y="292" fill="#9a9a9a" font-size="11">Lines are foreign keys. comments/likes carry (target_type, target_id) — polymorphic across projects and wip_updates. reports references anything via the same pattern.</text>
+</svg>
+
+<table>
+<tr><th>Entity</th><th>Key fields beyond the obvious</th></tr>
+<tr><td><b>profiles</b></td><td>user_id FK, username, bio, avatar_url, reputation_score (computed, stored)</td></tr>
+<tr><td><b>projects</b></td><td>owner_id, title, description, category, tech_stack[], external_url, logo_url, screenshots[] jsonb, status: released/beta/wip/seeking_testers, is_featured, view_count, click_count</td></tr>
+<tr><td><b>comments</b></td><td>author_id, target_type: project/wip_update, target_id, body — one polymorphic table, not one per feature</td></tr>
+<tr><td><b>likes</b> / <b>bookmarks</b> / <b>follows</b></td><td>composite PKs: (user_id, target_type, target_id) / (user_id, project_id) / (follower_id, followee_id)</td></tr>
+<tr><td><b>wip_updates</b></td><td>project_id, body, progress_stage — the feed IS the version history, no separate versioning table</td></tr>
+<tr><td><b>test_requests</b> / <b>test_reports</b></td><td>project_id, notes, status: open/closed; report: tester_id, summary, bugs_found</td></tr>
+<tr><td><b>reports</b></td><td>target_type, target_id, reporter_id, reason, status: open/resolved — the moderation queue</td></tr>
+</table>
+
+<!-- ================= 9 STRUCTURE ================= -->
+<h2 id="structure"><span class="num">9</span>Folder structure</h2>
+
+<pre>
+src/
+  db/
+    schema.ts       Drizzle schema (section 8)
+    client.ts        Neon serverless client + Drizzle instance
+  actions/            Astro Actions — the one write path:
+                      submitProject, postComment, toggleLike, toggleBookmark,
+                      follow, postWipUpdate, requestTesting, submitTestReport,
+                      reportContent, adminFlagProject
+  pages/
+    index.astro                    homepage: featured/trending
+    projects/[slug].astro          project detail (SSR, SEO meta, JSON-LD)
+    projects/index.astro           browse/filter (category, tech, status)
+    category/[category].astro
+    search.astro
+    u/[username].astro             creator profile
+    wip/[slug].astro               WIP feedback thread
+    testing/index.astro            testing hub: open requests
+    testing/[id].astro             test request detail + report form
+    admin/index.astro              admin dashboard (auth-gated)
+    submit.astro                   project submission form
+  components/
+    islands/    CommentThread, LikeButton, BookmarkButton, FollowButton,
+                 SubmitForm, TestReportForm, AdminModerationQueue
+  lib/
+    auth.ts         Neon Auth session helpers / middleware
+    reputation.ts   computeReputation(profileId) — pure fn, one assert-based
+                     self-check
+</pre>
+
+<!-- ================= 10 DESIGN ================= -->
+<h2 id="design"><span class="num">10</span>Brand &amp; design system</h2>
+
+<p>Retro pixel-art meets dark developer terminal: a blacksmith/forge motif in 8-bit pixel art, dropped into a clean, monospace, dark-mode layout. Reference mockup: <a href="design/homepage-mockup.png"><code>docs/design/homepage-mockup.png</code></a>. Full spec in <a href="design.md"><code>docs/design.md</code></a>.</p>
+
+<div class="cols">
+<div class="panel">
+<h3 style="margin-top:0">Palette</h3>
+<p style="margin:4px 0"><span class="swatch" style="background:#0B0A0A"></span><code>--bg</code> near-black, warm</p>
+<p style="margin:4px 0"><span class="swatch" style="background:#161412"></span><code>--surface</code> cards/panels</p>
+<p style="margin:4px 0"><span class="swatch" style="background:#E8623D"></span><code>--accent</code> the one brand color — links, buttons, active states</p>
+<p style="margin:4px 0"><span class="swatch" style="background:#F5F3EF"></span><code>--text-primary</code> warm off-white</p>
+<p style="margin:4px 0"><span class="swatch" style="background:#8F8A83"></span><code>--text-secondary</code> muted body copy</p>
+<p class="dim" style="margin-top:8px">Deliberately narrow: one accent, no secondary hue. Per-project icon tiles are the one place color varies freely.</p>
+</div>
+<div class="panel">
+<h3 style="margin-top:0">Typography &amp; shape</h3>
+<ul style="margin:0">
+  <li><b>Press Start 2P</b> — wordmark, hero headline, card titles only. Always uppercase, never body copy.</li>
+  <li><b>JetBrains Mono</b> — everything else: nav, buttons, tags, paragraphs.</li>
+  <li>8px border radius on buttons and cards; thin dotted dividers, not solid rules.</li>
+  <li>Full-page subtle dot-grid texture, site-wide, not just the hero.</li>
+</ul>
+</div>
+</div>
+
+<p>Dark-mode-only per the mockup — no light theme unless asked. Both fonts load from Google Fonts, no new dependency.</p>
+
+<!-- ================= 11 ROADMAP ================= -->
+<h2 id="roadmap"><span class="num">11</span>Build order</h2>
+
+<p>M0 blocks every other milestone — nothing else starts until foundation closes. See the interactive <a href="diagrams/build-order.html">build-order diagram</a> for the full issue graph.</p>
+
+<div class="kpi">
+  <div><b>M0 · Foundation & Design</b><span>Astro · Neon · Auth — 6 issues, blocks all 37 others</span></div>
+  <div><b>M1 · Submission & Discovery</b><span>submit · browse · search — 9 issues</span></div>
+  <div><b>M2 · Profiles & Community</b><span>comments · likes — 6 issues</span></div>
+  <div><b>M3 · WIP Feedback Hub</b><span>updates · feedback — 4 issues</span></div>
+  <div><b>M4 · Testing Hub</b><span>requests · reports — 4 issues</span></div>
+  <div><b>M5 · Reputation & Admin</b><span>scoring · moderation — 5 issues</span></div>
+  <div><b>M6 · Polish & Launch</b><span>counters · SEO · QA — 4 issues</span></div>
+</div>
+
+<!-- ================= 12 RISKS ================= -->
+<h2 id="risks"><span class="num">12</span>Risks</h2>
+
+<table>
+<tr><th>Risk</th><th>Impact</th><th>Mitigation</th></tr>
+<tr><td>Auto-publish lets low-quality/spam projects go live</td><td>Discovery feed gets noisy fast</td><td>Post-hoc report queue + admin flag/unpublish, built from day one, not deferred</td></tr>
+<tr><td>Trending/featured ranking never gets tuned</td><td>Same handful of projects always on top</td><td>Start with recency + view_count, revisit only once real usage data exists</td></tr>
+<tr><td>Reputation formula rewards the wrong behavior (e.g. spam comments)</td><td>Gamed scores, bad incentives</td><td>Fixed, inspectable formula; recalculated on write, easy to change without a config system to migrate</td></tr>
+<tr><td>SEO bet doesn't pay off (pages don't rank)</td><td>Core value prop to builders fails</td><td>Lighthouse/PageSpeed check on project detail pages right after they ship, before building further</td></tr>
+<tr><td>Testing Hub has no matching, so requests sit unclaimed</td><td>Builders get no testers, hub feels dead</td><td>Acceptable for v1 (a request is just a claimable row); revisit only if claim rate is actually low</td></tr>
+</table>
+
+<!-- ================= 13 ACCEPTANCE ================= -->
+<h2 id="acceptance"><span class="num">13</span>Verification</h2>
+
+<p>No test framework beyond targeted checks; <code>astro dev</code> locally. One <code>assert</code>-based self-check for <code>computeReputation()</code> — the one non-trivial scoring function.</p>
+
+<div class="panel">
+<p style="margin:0"><b>End-to-end walkthrough, before calling any phase done:</b> sign up → submit project → verify it appears on discovery + category pages → comment/like/bookmark from another account → verify profile page reflects activity → post a WIP update → request testing → submit a test report → verify reputation score changed → report a project → verify it shows in the admin queue → flag/unpublish → verify it disappears from discovery.</p>
+</div>
+
+</main>
+</body>
+</html>
