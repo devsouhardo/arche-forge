@@ -1,0 +1,44 @@
+name: Unblock issues
+
+on:
+  issues:
+    types: [closed]
+  workflow_dispatch: {}
+
+permissions:
+  issues: write
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove `blocked` label once every "Depends on: #N" issue is closed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          mapfile -t blocked_issues < <(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label blocked --limit 200 --json number -q '.[].number')
+
+          for n in "${blocked_issues[@]}"; do
+            body=$(gh issue view "$n" --repo "$GITHUB_REPOSITORY" --json body -q .body)
+            dep_line=$(grep -oP 'Depends on:.*' <<<"$body" || true)
+            [[ -z "$dep_line" ]] && continue
+
+            mapfile -t deps < <(grep -oP '#\K[0-9]+' <<<"$dep_line" || true)
+            [[ ${#deps[@]} -eq 0 ]] && continue
+
+            all_closed=true
+            for d in "${deps[@]}"; do
+              state=$(gh issue view "$d" --repo "$GITHUB_REPOSITORY" --json state -q .state 2>/dev/null || echo UNKNOWN)
+              if [[ "$state" != "CLOSED" ]]; then
+                all_closed=false
+                break
+              fi
+            done
+
+            if [[ "$all_closed" == "true" ]]; then
+              echo "Unblocking #$n (deps: ${deps[*]} all closed)"
+              gh issue edit "$n" --repo "$GITHUB_REPOSITORY" --remove-label blocked
+            fi
+          done
