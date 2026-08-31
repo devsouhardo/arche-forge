@@ -12,15 +12,29 @@ thing. Full product spec: [`docs/product.md`](docs/product.md).
 
 ## Diagrams
 
-Self-contained, interactive HTML — pan/zoom, light/dark, click a diagram to
-open it. Built with [Archify](https://github.com/tt-a1i/archify) from the
-docs below, so they stay traceable back to real decisions, not just pictures.
+Each one is also a self-contained interactive HTML file — pan/zoom, light/dark,
+guided views, click the caption below an image to open the live version.
 
-| Diagram | Shows |
-|---|---|
-| [System architecture](docs/diagrams/architecture.html) | Astro on Vercel, React islands, Astro Actions as the one write path, Neon Postgres + Neon Auth, Vercel Blob for images |
-| [Milestone build order](docs/diagrams/build-order.html) | M0 → M6, why M0 blocks everything, and how the 38 issues split between the two devs |
-| [Core user flow](docs/diagrams/user-flow.html) | Submit → discover → comment → test, traced back to the GitHub issues that implement each step |
+### System architecture
+
+Astro on Vercel, React islands, Astro Actions as the one write path, Neon
+Postgres + Neon Auth, Vercel Blob for images.
+
+[![System architecture](docs/diagrams/architecture.png)](docs/diagrams/architecture.html)
+
+### Milestone build order
+
+M0 → M6, why M0 blocks everything, and how the 38 issues split between the
+two devs.
+
+[![Milestone build order](docs/diagrams/build-order.png)](docs/diagrams/build-order.html)
+
+### Core user flow
+
+Submit → discover → comment → test, traced back to the GitHub issues that
+implement each step.
+
+[![Core user flow](docs/diagrams/user-flow.png)](docs/diagrams/user-flow.html)
 
 ## Stack
 
