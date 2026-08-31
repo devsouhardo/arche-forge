@@ -20,7 +20,8 @@ Stack decisions (confirmed with user):
 - **Neon** (serverless Postgres) + **Neon Auth** for the database and auth.
 - **Drizzle ORM** — lighter than Prisma, no binary engine, plays well with Neon's
   serverless driver on Vercel functions.
-- **Vercel Blob** for screenshots/logos — already on Vercel, no new vendor.
+- **Cloudflare R2** for screenshots/logos — S3-compatible API, no egress fees,
+  generous free tier; keeps blob storage off Vercel's paid tier.
 - **Deploy target: Vercel.**
 - **Moderation: auto-publish.** No admin-approval gate before content goes live.
   Projects get a `status` field and admins can flag/unpublish after the fact. This

@@ -23,7 +23,7 @@ guided views, click the caption below an image to open the live version.
 ### System architecture
 
 Astro on Vercel, React islands, Astro Actions as the one write path, Neon
-Postgres + Neon Auth, Vercel Blob for images.
+Postgres + Neon Auth, Cloudflare R2 for images.
 
 [![System architecture](docs/diagrams/architecture.png)](docs/diagrams/architecture.html)
 
@@ -44,7 +44,7 @@ implement each step.
 ## Stack
 
 Astro (SSR) + React islands · Neon Postgres + Drizzle ORM · Neon Auth ·
-Vercel Blob · deployed on Vercel. Full rationale, data model, and folder
+Cloudflare R2 · deployed on Vercel. Full rationale, data model, and folder
 structure: [`docs/arche-forge-plan.md`](docs/arche-forge-plan.md).
 
 ## Design

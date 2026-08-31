@@ -37,7 +37,7 @@
           "actions",
           "blob"
         ],
-        "note": "Screenshots and logos upload straight to Vercel Blob; only the URL is stored in Postgres."
+        "note": "Screenshots and logos upload straight to Cloudflare R2; only the URL is stored in Postgres."
       }
     ]
   },
@@ -130,7 +130,7 @@
     {
       "id": "blob",
       "type": "cloud",
-      "label": "Vercel Blob",
+      "label": "Cloudflare R2",
       "sublabel": "screenshots + logos",
       "pos": [
         720,
@@ -149,8 +149,7 @@
       "wraps": [
         "vercel",
         "astro",
-        "actions",
-        "blob"
+        "actions"
       ]
     },
     {
