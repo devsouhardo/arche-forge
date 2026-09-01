@@ -9,6 +9,7 @@ import ReportButton from '../../components/islands/ReportButton';
 import TrackedExternalLink from '../../components/islands/TrackedExternalLink';
 import Tag from '../../components/ui/Tag.astro';
 import { db } from '../../db/client';
+import { isBotUserAgent } from '../../lib/botDetection';
 import {
   bookmarks,
   comments,
@@ -45,14 +46,10 @@ let initialBookmarked = false;
 let currentUserName: string | null = null;
 
 try {
-  // Atomic increment (NOT read-modify-write) that also returns the updated row,
-  // so a single statement both records the view and fetches the project. A
-  // missing slug matches zero rows and yields `undefined` -> real 404.
-  const [row] = await db
-    .update(projects)
-    .set({ viewCount: sql`${projects.viewCount} + 1` })
-    .where(eq(projects.slug, slug))
-    .returning();
+  // Read only — the view-count write is separate (below) so a missing slug
+  // still 404s without ever touching view_count, and a crawler/owner/repeat
+  // visit can skip the write entirely.
+  const [row] = await db.select().from(projects).where(eq(projects.slug, slug)).limit(1);
   project = row;
 
   if (project) {
@@ -140,6 +137,29 @@ if (!project) {
 const isProjectOwner = Boolean(
   currentUser && currentUser.id.toLowerCase() === project.ownerId.toLowerCase(),
 );
+
+// Count the view: not a bot, not the owner, not already counted for this
+// visitor in the last 24h (cookie dedup). Fire-and-forget — not awaited, so
+// it never adds latency to the render.
+const viewCookieName = `v_${project.id}`;
+const alreadyViewed = Boolean(Astro.cookies.get(viewCookieName)?.value);
+const isBot = isBotUserAgent(Astro.request.headers.get('user-agent'));
+
+if (!isBot && !isProjectOwner && !alreadyViewed) {
+  Astro.cookies.set(viewCookieName, '1', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: `/projects/${project.slug}`,
+    maxAge: 60 * 60 * 24,
+  });
+
+  void db
+    .update(projects)
+    .set({ viewCount: sql`${projects.viewCount} + 1` })
+    .where(eq(projects.id, project.id))
+    .catch((error) => console.error('[projects/[slug]] view increment failed', error));
+}
 
 const screenshots: string[] = Array.isArray(project.screenshots)
   ? (project.screenshots as unknown[]).filter((s): s is string => typeof s === 'string')
