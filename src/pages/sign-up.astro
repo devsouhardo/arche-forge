@@ -1,0 +1,71 @@
+---
+import { actions } from 'astro:actions';
+
+import Layout from '../layouts/Layout.astro';
+
+if (Astro.locals.user) {
+  return Astro.redirect('/');
+}
+
+const result = Astro.getActionResult(actions.signUp);
+if (result && !result.error) {
+  return Astro.redirect('/');
+}
+---
+
+<Layout title="Sign Up · Arche Forge">
+  <div style="max-width: 400px; margin: 0 auto; padding: 80px 32px;">
+    <h1 style="font-family: var(--font-display); font-size: 20px; margin: 0 0 24px;">SIGN UP</h1>
+
+    <form method="POST" action={actions.signUp} style="display: flex; flex-direction: column; gap: 16px;">
+      <label>
+        <span style="display: block; color: var(--text-secondary); font-size: 13px; margin-bottom: 4px;"
+          >Name</span
+        >
+        <input
+          name="name"
+          type="text"
+          required
+          style="width: 100%; background: var(--surface); border: 1px solid var(--surface-border); border-radius: var(--radius-sm); color: var(--text-primary); font-family: var(--font-body); padding: 8px 10px;"
+        />
+      </label>
+      <label>
+        <span style="display: block; color: var(--text-secondary); font-size: 13px; margin-bottom: 4px;"
+          >Email</span
+        >
+        <input
+          name="email"
+          type="email"
+          required
+          style="width: 100%; background: var(--surface); border: 1px solid var(--surface-border); border-radius: var(--radius-sm); color: var(--text-primary); font-family: var(--font-body); padding: 8px 10px;"
+        />
+      </label>
+      <label>
+        <span style="display: block; color: var(--text-secondary); font-size: 13px; margin-bottom: 4px;"
+          >Password</span
+        >
+        <input
+          name="password"
+          type="password"
+          required
+          minlength="8"
+          style="width: 100%; background: var(--surface); border: 1px solid var(--surface-border); border-radius: var(--radius-sm); color: var(--text-primary); font-family: var(--font-body); padding: 8px 10px;"
+        />
+      </label>
+      {
+        result?.error && (
+          <p style="color: var(--accent); font-size: 13px;">{result.error.message}</p>
+        )
+      }
+      <button
+        type="submit"
+        style="background: var(--accent); color: var(--text-on-accent); border: none; border-radius: var(--radius); padding: 10px; font-family: var(--font-body); text-transform: uppercase; letter-spacing: 0.08em; cursor: pointer;"
+        >Create Account</button
+      >
+    </form>
+
+    <p style="color: var(--text-secondary); font-size: 13px; margin-top: 16px;">
+      Already have an account? <a href="/sign-in" style="color: var(--accent);">Sign in</a>
+    </p>
+  </div>
+</Layout>

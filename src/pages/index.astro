@@ -1,5 +1,14 @@
 ---
+import { actions } from 'astro:actions';
+
 import Layout from '../layouts/Layout.astro';
+
+const signOutResult = Astro.getActionResult(actions.signOut);
+if (signOutResult && !signOutResult.error) {
+  return Astro.redirect('/');
+}
+
+const user = Astro.locals.user;
 ---
 
 <Layout title="Arche Forge">
@@ -11,5 +20,32 @@ import Layout from '../layouts/Layout.astro';
       Arche Forge is a repository for developers to showcase their projects, get feedback, and grow
       together.
     </p>
+
+    <div style="margin-top: 32px; font-family: var(--font-body); font-size: 13px;">
+      {
+        user ? (
+          <div>
+            <p style="color: var(--text-primary);">
+              Signed in as <strong>{user.email}</strong> (id: {user.id})
+            </p>
+            <form method="POST" action={actions.signOut}>
+              <button
+                type="submit"
+                style="background: transparent; color: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius); padding: 8px 16px; font-family: var(--font-body); text-transform: uppercase; letter-spacing: 0.08em; cursor: pointer;"
+              >
+                Sign Out
+              </button>
+            </form>
+          </div>
+        ) : (
+          <p style="color: var(--text-secondary);">
+            <a href="/sign-in" style="color: var(--accent);">
+              Sign in
+            </a>{' '}
+            or <a href="/sign-up" style="color: var(--accent);">sign up</a>
+          </p>
+        )
+      }
+    </div>
   </div>
 </Layout>
