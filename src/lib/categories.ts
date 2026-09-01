@@ -7,11 +7,6 @@
  * mapping that `/category/[category]` relies on.
  *
  * Kept dependency-free and pure so it stays trivially unit-testable.
- *
- * NOTE: this label list is intentionally duplicated in
- * `src/components/islands/SubmitForm.tsx` (its `CATEGORIES` array). That file
- * belongs to an already-shipped PR and is out of scope here; a follow-up should
- * collapse the submit form onto this module so there is one list, not two.
  */
 
 /**

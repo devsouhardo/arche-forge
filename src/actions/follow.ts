@@ -20,34 +20,6 @@ function followTarget(followerId: string, followeeId: string) {
   return and(eq(follows.followerId, followerId), eq(follows.followeeId, followeeId));
 }
 
-export const followUser = defineAction({
-  accept: 'json',
-  input: followInput,
-  handler: async (input, context) => {
-    const user = await requireUser(context);
-    rejectSelfFollow(user.id, input.user_id);
-
-    await db
-      .insert(follows)
-      .values({ followerId: user.id, followeeId: input.user_id })
-      .onConflictDoNothing();
-
-    return { following: true };
-  },
-});
-
-export const unfollowUser = defineAction({
-  accept: 'json',
-  input: followInput,
-  handler: async (input, context) => {
-    const user = await requireUser(context);
-
-    await db.delete(follows).where(followTarget(user.id, input.user_id));
-
-    return { following: false };
-  },
-});
-
 export const toggleFollow = defineAction({
   accept: 'json',
   input: followInput,

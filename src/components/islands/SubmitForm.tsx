@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { actions, isInputError } from 'astro:actions';
 
+import { CATEGORY_LABELS } from '../../lib/categories';
+
 /**
  * Project submission form (issue #9).
  *
@@ -19,18 +21,6 @@ import { actions, isInputError } from 'astro:actions';
  */
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // keep in sync with actions/upload.ts
-
-const CATEGORIES = [
-  'Web App',
-  'Mobile App',
-  'Desktop App',
-  'CLI Tool',
-  'Library',
-  'Developer Tool',
-  'API / Service',
-  'Game',
-  'Other',
-] as const;
 
 // Values MUST match `projectStatusValues` in src/db/schema.ts exactly.
 const STATUSES = [
@@ -298,7 +288,7 @@ export default function SubmitForm() {
             onChange={(e) => setCategory(e.target.value)}
           >
             <option value="">Select a category…</option>
-            {CATEGORIES.map((c) => (
+            {CATEGORY_LABELS.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
