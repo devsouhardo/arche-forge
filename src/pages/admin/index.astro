@@ -1,0 +1,173 @@
+---
+/**
+ * /admin — the post-hoc moderation queue.
+ *
+ * Authorization is checked before the reports query. Authenticated users who
+ * are not in the configured admin allowlist are sent back to the homepage;
+ * unauthenticated visitors are sent to sign-in. Mutations live in the
+ * AdminModerationQueue island and call the admin-gated Astro Actions.
+ */
+import { and, desc, eq } from 'drizzle-orm';
+
+import AdminModerationQueue from '../../components/islands/AdminModerationQueue';
+import type { AdminReport, ProjectStatus } from '../../components/islands/AdminModerationQueue';
+import { comments, projects, reports } from '../../db/schema';
+import { db } from '../../db/client';
+import { isAdmin } from '../../lib/auth';
+import Layout from '../../layouts/Layout.astro';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) {
+  return Astro.redirect('/sign-in');
+}
+if (!isAdmin(user)) {
+  return Astro.redirect('/');
+}
+
+let reportRows: AdminReport[] = [];
+let queryError = false;
+
+try {
+  const rows = await db
+    .select({
+      id: reports.id,
+      targetType: reports.targetType,
+      targetId: reports.targetId,
+      reason: reports.reason,
+      createdAt: reports.createdAt,
+      projectId: projects.id,
+      projectSlug: projects.slug,
+      projectTitle: projects.title,
+      projectDescription: projects.description,
+      projectStatus: projects.status,
+      isFeatured: projects.isFeatured,
+      commentId: comments.id,
+      commentBody: comments.body,
+      commentTargetType: comments.targetType,
+    })
+    .from(reports)
+    .leftJoin(
+      projects,
+      and(eq(reports.targetType, 'project'), eq(reports.targetId, projects.id)),
+    )
+    .leftJoin(
+      comments,
+      and(eq(reports.targetType, 'comment'), eq(reports.targetId, comments.id)),
+    )
+    .where(eq(reports.status, 'open'))
+    .orderBy(desc(reports.createdAt));
+
+  reportRows = rows.map((row) => {
+    const isProject = row.targetType === 'project' && Boolean(row.projectId);
+    const isComment = row.targetType === 'comment' && Boolean(row.commentId);
+    const targetTitle = isProject ? row.projectTitle! : isComment ? 'Community comment' : 'Reported content';
+    const targetPreview = isProject
+      ? row.projectDescription!
+      : isComment
+        ? row.commentBody!
+        : 'The reported target is no longer available.';
+    const targetHref = isProject && row.projectSlug
+      ? `/projects/${row.projectSlug}`
+      : null;
+
+    const projectStatus =
+      row.projectStatus === 'released' ||
+      row.projectStatus === 'beta' ||
+      row.projectStatus === 'wip' ||
+      row.projectStatus === 'seeking_testers'
+        ? (row.projectStatus as ProjectStatus)
+        : null;
+
+    return {
+      id: row.id,
+      targetType: row.targetType,
+      targetId: row.targetId,
+      reason: row.reason,
+      createdAt: row.createdAt.toISOString(),
+      targetTitle,
+      targetPreview,
+      targetHref,
+      projectId: row.projectId,
+      projectStatus,
+      isFeatured: Boolean(row.isFeatured),
+    };
+  });
+} catch (error) {
+  console.error('[admin/index] open reports query failed', error);
+  queryError = true;
+}
+---
+
+<Layout title="Admin Moderation · Arche Forge">
+  <main class="admin-page">
+    <header class="admin-header">
+      <p class="admin-kicker">ADMIN / MODERATION</p>
+      <h1>KEEP THE FORGE HEALTHY</h1>
+      <p class="admin-subtitle">
+        Review community reports, take action on the reported project, and close the loop when a report is handled.
+      </p>
+    </header>
+
+    {
+      queryError && (
+        <p class="query-error" role="alert">
+          Reports are temporarily unavailable. Refresh the page and try again.
+        </p>
+      )
+    }
+
+    <AdminModerationQueue client:load initialReports={reportRows} />
+  </main>
+</Layout>
+
+<style>
+  .admin-page {
+    min-height: 70vh;
+    padding-top: 56px;
+  }
+
+  .admin-header {
+    max-width: 1180px;
+    margin: 0 auto 48px;
+    padding: 0 32px;
+  }
+
+  .admin-kicker {
+    margin: 0 0 16px;
+    color: var(--accent);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+  }
+
+  .admin-header h1 {
+    max-width: 640px;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(20px, 3vw, 30px);
+    line-height: 1.5;
+  }
+
+  .admin-subtitle {
+    max-width: 650px;
+    margin: 18px 0 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .query-error {
+    max-width: 1180px;
+    margin: -24px auto 32px;
+    padding: 12px 32px;
+    color: var(--accent);
+    font-size: 12px;
+  }
+
+  @media (max-width: 700px) {
+    .admin-page { padding-top: 36px; }
+    .admin-header { margin-bottom: 36px; padding: 0 20px; }
+    .admin-header h1 { font-size: 17px; }
+  }
+</style>
