@@ -25,6 +25,8 @@ const navHrefs: Record<(typeof navLinks)[number], string> = {
     <meta charset="utf-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <meta name="viewport" content="width=device-width" />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
@@ -74,7 +76,7 @@ const navHrefs: Record<(typeof navLinks)[number], string> = {
 
           <a class="btn btn-secondary" href="/submit">SUBMIT</a>
 
-          <div class="avatar-slot" aria-label="Account">
+          <div class="avatar-slot" role="img" aria-label="Account">
             <slot name="avatar" />
           </div>
         </div>

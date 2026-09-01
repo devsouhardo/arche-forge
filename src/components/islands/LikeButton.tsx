@@ -93,7 +93,7 @@ export default function LikeButton({
         type="button"
         className="lb-btn"
         aria-pressed={liked}
-        aria-label={liked ? 'Unlike this project' : 'Like this project'}
+        aria-label={`${liked ? 'Unlike' : 'Like'} this project (${count} ${count === 1 ? 'like' : 'likes'})`}
         data-liked={liked ? 'true' : 'false'}
         disabled={pending}
         onClick={() => void onClick()}

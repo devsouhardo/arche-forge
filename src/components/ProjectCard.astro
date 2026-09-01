@@ -96,7 +96,7 @@ const iconStyle = 'width:100%;height:100%;';
       <div class="project-card-icon" style={`background-color: ${chipColor};`}>
         {
           logoUrl ? (
-            <img src={logoUrl} alt="" loading="lazy" />
+            <img src={logoUrl} alt={`${title} logo`} width="48" height="48" loading="lazy" decoding="async" />
           ) : (
             <span class="project-card-initial">{initial}</span>
           )
@@ -247,7 +247,8 @@ const iconStyle = 'width:100%;height:100%;';
   }
 
   .project-card-status {
-    opacity: 0.75;
+    /* Status is meaningful text; keep it at full opacity for readable contrast. */
+    opacity: 1;
   }
 
   .project-card-divider {
