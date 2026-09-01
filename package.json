@@ -13,6 +13,7 @@
     "check": "astro check",
     "test:reputation": "node --experimental-strip-types src/lib/reputation.test.ts",
     "test:auth": "node --experimental-strip-types src/lib/auth.test.ts",
+    "test:bot-detection": "node --experimental-strip-types src/lib/botDetection.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio"
