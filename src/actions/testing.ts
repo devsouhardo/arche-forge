@@ -1,0 +1,96 @@
+import { ActionError, defineAction } from 'astro:actions';
+import { z } from 'astro/zod';
+import { eq } from 'drizzle-orm';
+
+import { db } from '../db/client';
+import { projects, testRequests } from '../db/schema';
+import { requireUser } from '../lib/auth';
+
+const projectId = z.string().uuid('Project id must be a valid UUID');
+const testRequestId = z.string().uuid('Test request id must be a valid UUID');
+
+const requestTestingInput = z.object({
+  project_id: projectId,
+  notes: z.string().trim().nullish(),
+});
+
+const closeTestRequestInput = z.union([testRequestId, z.object({ id: testRequestId })]);
+
+export const requestTesting = defineAction({
+  accept: 'json',
+  input: requestTestingInput,
+  handler: async (input, context) => {
+    const user = await requireUser(context);
+    const [project] = await db
+      .select({ ownerId: projects.ownerId })
+      .from(projects)
+      .where(eq(projects.id, input.project_id))
+      .limit(1);
+
+    if (!project) {
+      throw new ActionError({ code: 'NOT_FOUND', message: 'Project not found' });
+    }
+
+    if (project.ownerId.toLowerCase() !== user.id.toLowerCase()) {
+      throw new ActionError({ code: 'FORBIDDEN', message: 'Only the project owner can request testing' });
+    }
+
+    const [request] = await db
+      .insert(testRequests)
+      .values({ projectId: input.project_id, notes: input.notes })
+      .returning({
+        id: testRequests.id,
+        projectId: testRequests.projectId,
+        notes: testRequests.notes,
+        status: testRequests.status,
+        createdAt: testRequests.createdAt,
+      });
+
+    if (!request) {
+      throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'Testing request could not be created' });
+    }
+
+    return request;
+  },
+});
+
+export const closeTestRequest = defineAction({
+  accept: 'json',
+  input: closeTestRequestInput,
+  handler: async (input, context) => {
+    const user = await requireUser(context);
+    const id = typeof input === 'string' ? input : input.id;
+    const [request] = await db
+      .select({ ownerId: projects.ownerId })
+      .from(testRequests)
+      .innerJoin(projects, eq(testRequests.projectId, projects.id))
+      .where(eq(testRequests.id, id))
+      .limit(1);
+
+    if (!request) {
+      throw new ActionError({ code: 'NOT_FOUND', message: 'Testing request not found' });
+    }
+
+    if (request.ownerId.toLowerCase() !== user.id.toLowerCase()) {
+      throw new ActionError({ code: 'FORBIDDEN', message: 'Only the project owner can close testing requests' });
+    }
+
+    const [closedRequest] = await db
+      .update(testRequests)
+      .set({ status: 'closed' })
+      .where(eq(testRequests.id, id))
+      .returning({
+        id: testRequests.id,
+        projectId: testRequests.projectId,
+        notes: testRequests.notes,
+        status: testRequests.status,
+        createdAt: testRequests.createdAt,
+      });
+
+    if (!closedRequest) {
+      throw new ActionError({ code: 'NOT_FOUND', message: 'Testing request not found' });
+    }
+
+    return closedRequest;
+  },
+});
