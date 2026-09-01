@@ -118,3 +118,22 @@ criteria. Discovered Vercel deploys are blocked repo-wide since commit c934f6a (
 both PRs plus a clean local `npm run build`. Needs the user to accept a Vercel team invite;
 user chose to merge both PRs despite the red check given the proven root cause.
 Refs: [milestone-sweep](domains/milestone-sweep/README.md) (updated), PR #72, #73.
+
+## 2026-09-01 · M4/M6 sweep: #29, #36 dispatched to codex, merged · #ops
+What: Swept two more unblocked cross-milestone issues (testing request detail page + report
+form #29, owner/admin stats panels #36) via one codex worker reused sequentially. Hit two new
+Codex CLI startup blockers not seen before: a "Hooks need review" trust prompt (needed a
+user decision on trusting repo hooks) and a stuck interactive-prompt state on a reused
+terminal that Orca refused to script past — recovered both times by closing the terminal and
+starting fresh rather than fighting the stuck pane. Mid-run the user swapped codex accounts
+and asked to stop the in-flight worker; it had only just created its branch (no uncommitted
+work), so abandon + fresh dispatch was clean. Both PRs landed real Verify Evidence (grep-based
+code checks, a live read-only DB query comparing owner-panel counts to platform aggregates,
+build/typecheck/tests) with green Vercel checks — confirmed the earlier repo-wide Vercel
+access block is resolved. #36's worker also caught and fixed a real product-spec violation:
+project view/click counts were being shown publicly (including via JSON-LD) despite
+docs/product.md saying analytics are owner-facing, not public — removed the public exposure
+while adding the owner-only panel. Independently verified both diffs against their acceptance
+criteria and against the schema before merging. No merge conflicts (disjoint files). Final
+`npm run build` on merged main verified clean.
+Refs: [milestone-sweep](domains/milestone-sweep/README.md) (updated), PR #74, #75.

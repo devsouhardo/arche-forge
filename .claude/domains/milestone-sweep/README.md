@@ -25,26 +25,20 @@ has zero open issues.
 
 ## Current focus
 M0 fully closed (6/6). M5 (Reputation & Admin) fully closed (4/4: #28→#31, #32→#33→#34 chain
-complete). M1 has 10 issues merged; M2/M3 frontend pages (#20, #21, #23, #25) also landed this
-run. Cross-milestone unblocked backend/frontend issues keep landing out of milestone order on
-user request — worth periodically re-scanning *all* open issues (not just the current
-milestone) for anything unblocked. New this run: user's GitHub commits are now blocked from
-triggering real Vercel deploys repo-wide (missing team access) — see Backlog; unresolved,
-needs the user to accept an invite link.
+complete). M4 (Testing Hub) fully closed (#26→#27→#28→#29 chain complete). M1 has 10 issues
+merged; M2/M3/M6 frontend pages (#20, #21, #23, #25, #36) also landed. Cross-milestone
+unblocked backend/frontend issues keep landing out of milestone order on user request — worth
+periodically re-scanning *all* open issues (not just the current milestone) for anything
+unblocked. The repo-wide Vercel team-access block noted in an earlier run is confirmed
+resolved as of the #29/#36 sweep — both PRs' Vercel checks went green with no intervention.
 
 ## Backlog
 - [ ] Continue sweeping M1's remaining open issues (or re-scan across all milestones for
   unblocked issues, per this run's finding).
-- [ ] **Vercel deploys are blocked repo-wide** as of commit c934f6a (2026-09-01 10:01 UTC):
-  GitHub status reads "Git author nasifsafwan must have access to the project on Vercel to
-  create deployments," with a direct invite-acceptance link
-  (`vercel.com/teams/invite?...&teamId=team_7AnAo3MDNpzB7q7MOENqq4B8&teamName=sou-hardo`).
-  This is a Vercel team-access issue, not a code defect — confirmed by two independent PRs
-  (#72, #73) both failing identically while local `npm run build` passed clean on merged main.
-  Only the user (or someone with sou-hardo Vercel team-owner rights) can fix it by accepting
-  the invite. Until then, every sweep this loop runs will show a red Vercel check on every PR —
-  don't treat that as a code-quality signal; verify via local build + diff review instead, and
-  ask the user before merging on a red check (this run: user chose to merge anyway).
+- [x] **Vercel deploys repo-wide block** — resolved as of the #29/#36 sweep (both PRs' Vercel
+  checks went green with no intervention). Prior note for reference: it was a Vercel
+  team-access issue (missing invite acceptance), not a code defect, confirmed identically
+  across PR #72/#73.
 - [ ] Codex CLI can block `worker-start` with `agent_readiness` failure +
   `Agent startup blocked: codex-update-prompt` when a new codex version is available — Orca
   refuses to script past this exact prompt (its default option runs `brew upgrade --cask
@@ -53,6 +47,27 @@ needs the user to accept an invite link.
   resolved, retry with `worker-start --retry-of <failed_dispatch_id>` (creates a fresh
   terminal/dispatch, doesn't inherit the stale one). Close the leftover bare-shell terminal
   the failed attempt created.
+- [ ] Codex CLI has at least two more startup-blocking prompts beyond the update prompt above:
+  a "Hooks need review" trust prompt (2+ new/changed hooks; options are review, trust-all, or
+  continue-without-trusting) — this is a real trust decision (hooks can run outside the
+  sandbox), so ask the user rather than defaulting to trust-all. The first occurrence let a
+  scripted `terminal send` of the menu digit through (`accepted: true`); on later terminals
+  Orca correctly refused the same send with `agent_prompt_blocked`, so don't rely on the
+  scripted path working — be ready to ask the user to click it in the Orca app directly.
+  Separately hit a `codex-interactive-prompt` block on a *reused* terminal that had a leftover
+  hooks-summary overlay ("Press enter to view hooks; esc to close") still open after trusting;
+  a scripted Escape keypress didn't visibly clear it and `worker-start --retry-of` kept
+  reporting the same block. Cheapest recovery both times: abandon the dispatch, `terminal
+  close` the stuck pane, reset the task to `ready` via `task-update`, and start a brand-new
+  terminal rather than trying to unstick the existing one.
+- [ ] Mid-sweep account/credential swaps can happen (this run: user said "i changed accounts,
+  stop it and send a new worker" while a worker was mid-flight). Before abandoning, check
+  `git status`/`git diff` on the worker's branch — if it's clean (worker hadn't started
+  editing yet), abandon + fresh dispatch is safe with no data-loss risk; if there's real
+  uncommitted work, that needs handling (stash or ask) before abandoning. A worker terminal's
+  preview text can reveal *why* an account got swapped (this run: a "premium limit" usage-cap
+  line was visible in the terminal preview right before the user's message) — worth checking
+  `worker-show`'s terminal preview when a stop request arrives without an explicit reason.
 - [ ] Recurring pain point: every M1 backend issue registers its action in
   `src/actions/index.ts`. Confirmed a real conflict twice (#45/#46, #47/#48, always trivial
   "keep both") — but a 4-way sweep (#19/#22/#26/#30) showed it's not guaranteed: 3 of the 4
@@ -251,3 +266,29 @@ supplied a direct invite-acceptance link. Confirmed via local `npm run build` on
 that the code itself was clean, then asked the user how to proceed given the loop's usual
 "don't merge on a red Vercel check" bar didn't fit a proven non-code failure; user chose to
 merge both now. PR #72, #73 merged (squash + delete-branch), #21 and #25 auto-closed.
+2026-09-01 | swept two more unblocked cross-milestone issues (#29 testing request detail page,
+#36 owner/admin stats panels) via one reused codex worker. First `worker-start` hit a new
+"Hooks need review" trust prompt; asked the user, who chose trust-all — a scripted
+`terminal send` of the menu digit worked once, but the same send on a later fresh terminal was
+correctly refused by Orca (`agent_prompt_blocked`), needing the user to click it in the Orca
+app directly. Mid-run the user said "i changed accounts, stop it and send a new worker" for
+the in-flight #29 dispatch; `git status` on its branch showed a clean tree (worker hadn't
+started editing), and its terminal preview showed a "premium limit" usage-cap line —
+explaining the account swap. Abandoned cleanly (no data loss), closed the stale terminal,
+reset the task to `ready`, and started fresh — which hit the hooks prompt again on the new
+terminal, this time correctly blocked from scripting; user dismissed it manually. A third
+`worker-start --retry-of` attempt then hit a `codex-interactive-prompt` block from a leftover
+hooks-summary overlay stuck on screen; a scripted Escape didn't clear it, so closed that
+terminal too and started a genuinely fresh one, which worked cleanly. Both issues then landed
+real Verify Evidence: #29 with grep-based code checks confirming existing `closeTestRequest`/
+`submitTestReport` actions were reused correctly and owner-gating matched the codebase's
+established `.toLowerCase()` convention; #36 with a live read-only DB query comparing the
+owner-panel counts against platform aggregates. #36's worker also independently caught a real
+product-spec violation — project view/click counts were publicly visible (including via
+JSON-LD) despite docs/product.md marking analytics owner-facing, not public — and fixed it by
+removing the public exposure while adding the owner-only panel; verified against
+docs/product.md before merging. Both PRs' Vercel checks were green, confirming the earlier
+repo-wide Vercel access block (noted in the previous run) is now resolved. No merge conflicts
+(disjoint files: `testing/[id].astro` + 2 new islands vs. `projects/[slug].astro` +
+`admin/index.astro`). PR #74, #75 merged (squash + delete-branch), #29 and #36 auto-closed;
+final `npm run build` on merged main verified clean.
