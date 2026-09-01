@@ -1,0 +1,331 @@
+---
+/**
+ * /search — keyword search across projects (GitHub issue #13).
+ *
+ * Reads a single `q` param from the query string, trims it, and runs one
+ * server-side Drizzle query that matches the term (case-insensitive, substring)
+ * against `projects.title`, `projects.description`, and any linked tag name
+ * (`tags` joined through `project_tags`). The tag match is an EXISTS subquery so
+ * a project that matches several tags is still returned once — no row fan-out,
+ * no de-dup pass needed.
+ *
+ * `%` and `_` in the user's input are escaped so they cannot act as ILIKE
+ * wildcards; the term is always passed as a bound parameter, never interpolated.
+ *
+ * States:
+ *  - no/empty `q`      -> a neutral prompt (just the search box), not an error
+ *  - `q` with no rows  -> an explicit, styled empty state, not an error
+ *  - DB unreachable     -> same empty state (the query falls into the catch);
+ *                          the page never throws a 500
+ */
+import { eq, inArray, sql } from 'drizzle-orm';
+
+import Layout from '../layouts/Layout.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import { db } from '../db/client';
+import {
+  comments,
+  likes,
+  projectStatusValues,
+  projectTags,
+  projects,
+  tags,
+} from '../db/schema';
+
+// Data-driven, must run per-request (also guards against a future static flip).
+export const prerender = false;
+
+// Defensive upper bound on the result set — ranking/pagination are out of scope
+// for this issue, but an unbounded query is still a bad idea.
+const RESULT_LIMIT = 60;
+
+// --- Read + normalise the query term --------------------------------------------
+const rawQuery = Astro.url.searchParams.get('q') ?? '';
+const q = rawQuery.trim();
+const hasQuery = q.length > 0;
+
+// Neutralise ILIKE metacharacters so `%` / `_` / `\` in user input match
+// literally instead of behaving as wildcards. Paired with `ESCAPE '\'` below.
+const escapedTerm = q.replace(/[\\%_]/g, '\\$&');
+const pattern = `%${escapedTerm}%`;
+
+// --- Query --------------------------------------------------------------------
+// A failed query (no live database in local dev / CI, or a transient error)
+// falls into the catch below and leaves `results` empty, so the page renders
+// the same explicit empty state a genuine no-match produces — never a 500.
+let results: Array<{
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  category: string;
+  status: (typeof projectStatusValues)[number];
+  techStack: string[];
+  logoUrl: string | null;
+  externalUrl: string | null;
+  likeCount: number;
+  commentCount: number;
+  tags: string[];
+}> = [];
+
+if (hasQuery) {
+  try {
+    const rows = await db
+      .select({
+        id: projects.id,
+        slug: projects.slug,
+        title: projects.title,
+        description: projects.description,
+        category: projects.category,
+        status: projects.status,
+        techStack: projects.techStack,
+        logoUrl: projects.logoUrl,
+        externalUrl: projects.externalUrl,
+        likeCount: sql<number>`(
+          select count(*)::int from ${likes}
+          where ${likes.targetType} = 'project' and ${likes.targetId} = ${projects.id}
+        )`,
+        commentCount: sql<number>`(
+          select count(*)::int from ${comments}
+          where ${comments.targetType} = 'project' and ${comments.targetId} = ${projects.id}
+        )`,
+      })
+      .from(projects)
+      .where(
+        sql`(
+          ${projects.title} ilike ${pattern} escape '\\'
+          or ${projects.description} ilike ${pattern} escape '\\'
+          or exists (
+            select 1 from ${projectTags} pt
+            join ${tags} tg on tg.id = pt.tag_id
+            where pt.project_id = ${projects.id}
+              and tg.name ilike ${pattern} escape '\\'
+          )
+        )`,
+      )
+      .orderBy(projects.title)
+      .limit(RESULT_LIMIT);
+
+    // Tag names for just this result set, joined through `project_tags`.
+    const tagsByProject = new Map<string, string[]>();
+    const ids = rows.map((row) => row.id);
+    if (ids.length > 0) {
+      const tagRows = await db
+        .select({ projectId: projectTags.projectId, name: tags.name })
+        .from(projectTags)
+        .innerJoin(tags, eq(tags.id, projectTags.tagId))
+        .where(inArray(projectTags.projectId, ids));
+      for (const row of tagRows) {
+        const list = tagsByProject.get(row.projectId) ?? [];
+        list.push(row.name);
+        tagsByProject.set(row.projectId, list);
+      }
+    }
+
+    results = rows.map((row) => ({
+      ...row,
+      likeCount: Number(row.likeCount ?? 0),
+      commentCount: Number(row.commentCount ?? 0),
+      tags: tagsByProject.get(row.id) ?? [],
+    }));
+  } catch (error) {
+    // No live DB (local dev / CI) or a transient failure: leave `results` empty
+    // and fall through to the same empty state a genuine no-match renders.
+    console.error('[search] query failed', error);
+  }
+}
+
+const showResults = hasQuery && results.length > 0;
+const showEmpty = hasQuery && results.length === 0; // covers no-match AND the no-DB catch
+---
+
+<Layout title="Search · Arche Forge" activeLink="EXPLORE">
+  <div class="page">
+    <header class="page-head">
+      <h1 class="page-title">SEARCH</h1>
+      <p class="page-sub">
+        {
+          hasQuery
+            ? `${results.length} result${results.length === 1 ? '' : 's'} for “${q}”`
+            : 'Find a project by name, description, or tag.'
+        }
+      </p>
+    </header>
+
+    <form class="search" method="get" role="search">
+      <label class="sr-only" for="q">Search projects</label>
+      <input
+        id="q"
+        type="search"
+        name="q"
+        value={q}
+        placeholder="e.g. terminal, react, game engine"
+        autocomplete="off"
+        autofocus
+      />
+      <button type="submit" class="btn-search">Search</button>
+    </form>
+
+    {
+      showResults && (
+        <div class="grid">
+          {results.map((project) => (
+            <ProjectCard
+              slug={project.slug}
+              title={project.title}
+              description={project.description}
+              category={project.category}
+              status={project.status}
+              techStack={project.techStack}
+              tags={project.tags}
+              logoUrl={project.logoUrl}
+              externalUrl={project.externalUrl}
+              likeCount={project.likeCount}
+              commentCount={project.commentCount}
+            />
+          ))}
+        </div>
+      )
+    }
+
+    {
+      showEmpty && (
+        <div class="empty">
+          <p class="empty-title">No projects match “{q}”.</p>
+          <p class="empty-hint">
+            Try a different keyword, or <a href="/projects">browse all projects</a>.
+          </p>
+        </div>
+      )
+    }
+
+    {
+      !hasQuery && (
+        <p class="prompt">Type a keyword above to search projects.</p>
+      )
+    }
+  </div>
+</Layout>
+
+<style>
+  .page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 64px 32px 96px;
+  }
+
+  .page-head {
+    margin-bottom: 32px;
+  }
+
+  .page-title {
+    font-family: var(--font-display);
+    font-size: 24px;
+    line-height: 1.4;
+    margin: 0;
+  }
+
+  .page-sub {
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin: 12px 0 0;
+  }
+
+  .search {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 20px;
+    background-color: var(--surface);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+    margin-bottom: 32px;
+  }
+
+  .search input {
+    flex: 1 1 260px;
+    background-color: var(--bg);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 13px;
+    padding: 10px 12px;
+  }
+
+  .search input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .btn-search {
+    background-color: var(--accent);
+    color: var(--text-on-accent);
+    border: none;
+    border-radius: var(--radius);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 9px 20px;
+    cursor: pointer;
+  }
+
+  .btn-search:hover {
+    background-color: var(--accent-hover);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 20px;
+  }
+
+  .empty,
+  .prompt {
+    font-family: var(--font-body);
+    color: var(--text-secondary);
+    text-align: center;
+    padding: 48px 0;
+  }
+
+  .empty-title {
+    font-size: 15px;
+    color: var(--text-primary);
+    margin: 0 0 8px;
+  }
+
+  .empty-hint {
+    font-size: 13px;
+    margin: 0;
+  }
+
+  .empty a,
+  .prompt a {
+    color: var(--accent);
+  }
+
+  .prompt {
+    font-size: 14px;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  @media (max-width: 640px) {
+    .search input {
+      flex: 1 1 100%;
+    }
+  }
+</style>
