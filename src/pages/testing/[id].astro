@@ -1,0 +1,601 @@
+---
+import { desc, eq } from 'drizzle-orm';
+
+import CloseTestRequestButton from '../../components/islands/CloseTestRequestButton.tsx';
+import TestReportForm from '../../components/islands/TestReportForm.tsx';
+import Tag from '../../components/ui/Tag.astro';
+import { profiles, projects, testReports, testRequests } from '../../db/schema';
+import { db } from '../../db/client';
+import Layout from '../../layouts/Layout.astro';
+import { STATUS_LABELS, statusBadgeStyle, type ProjectStatus } from '../../lib/projectStatus';
+
+// Request data and reports are both read per request so freshly submitted
+// reports appear on the next render.
+export const prerender = false;
+
+const { id } = Astro.params;
+
+if (!id) {
+  return Astro.rewrite('/404');
+}
+
+const currentUser = Astro.locals.user;
+
+interface RequestDetail {
+  id: string;
+  notes: string | null;
+  status: 'open' | 'closed';
+  createdAt: Date;
+  projectId: string;
+  projectOwnerId: string;
+  projectTitle: string;
+  projectSlug: string;
+  projectDescription: string;
+  projectCategory: string;
+  projectTechStack: string[];
+  projectExternalUrl: string | null;
+  projectLogoUrl: string | null;
+  projectStatus: string;
+}
+
+interface ReportItem {
+  id: string;
+  testerId: string;
+  testerName: string;
+  summary: string;
+  bugsFound: string;
+  createdAt: Date;
+}
+
+let request: RequestDetail | undefined;
+let reports: ReportItem[] = [];
+let loadError = false;
+
+try {
+  const [row] = await db
+    .select({
+      id: testRequests.id,
+      notes: testRequests.notes,
+      status: testRequests.status,
+      createdAt: testRequests.createdAt,
+      projectId: projects.id,
+      projectOwnerId: projects.ownerId,
+      projectTitle: projects.title,
+      projectSlug: projects.slug,
+      projectDescription: projects.description,
+      projectCategory: projects.category,
+      projectTechStack: projects.techStack,
+      projectExternalUrl: projects.externalUrl,
+      projectLogoUrl: projects.logoUrl,
+      projectStatus: projects.status,
+    })
+    .from(testRequests)
+    .innerJoin(projects, eq(projects.id, testRequests.projectId))
+    .where(eq(testRequests.id, id))
+    .limit(1);
+
+  if (row) {
+    request = row;
+
+    const reportRows = await db
+      .select({
+        id: testReports.id,
+        testerId: testReports.testerId,
+        summary: testReports.summary,
+        bugsFound: testReports.bugsFound,
+        createdAt: testReports.createdAt,
+        testerName: profiles.username,
+      })
+      .from(testReports)
+      .leftJoin(profiles, eq(profiles.userId, testReports.testerId))
+      .where(eq(testReports.testRequestId, row.id))
+      .orderBy(desc(testReports.createdAt), desc(testReports.id));
+
+    reports = reportRows.map((report) => ({
+      ...report,
+      testerName: report.testerName ?? `${report.testerId.slice(0, 8)}…`,
+    }));
+  }
+} catch (error) {
+  console.error('[testing/[id]] query failed', error);
+  loadError = true;
+}
+
+if (!request) {
+  return Astro.rewrite('/404');
+}
+
+const isProjectOwner = Boolean(
+  currentUser && currentUser.id.toLowerCase() === request.projectOwnerId.toLowerCase(),
+);
+const projectStatus = request.projectStatus as ProjectStatus;
+const projectStatusLabel = STATUS_LABELS[projectStatus] ?? request.projectStatus.toUpperCase();
+const projectStatusStyle = projectStatus in STATUS_LABELS ? statusBadgeStyle(projectStatus) : undefined;
+const requestStatusLabel = request.status === 'open' ? 'OPEN' : 'CLOSED';
+
+function formatDate(date: Date): string {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date);
+}
+
+const canonicalUrl = new URL(`/testing/${request.id}`, Astro.url.origin).href;
+const metaDescription =
+  request.notes?.trim() || `Test the ${request.projectTitle} project and share your feedback with its owner.`;
+const pageTitle = `Test ${request.projectTitle} · Arche Forge`;
+---
+
+<Layout title={pageTitle} activeLink="TESTING">
+  <Fragment slot="head">
+    <meta name="description" content={metaDescription} />
+    <meta name="robots" content="index,follow" />
+    <link rel="canonical" href={canonicalUrl} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={metaDescription} />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content={canonicalUrl} />
+    {request.projectLogoUrl && <meta property="og:image" content={request.projectLogoUrl} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={metaDescription} />
+    {request.projectLogoUrl && <meta name="twitter:image" content={request.projectLogoUrl} />}
+  </Fragment>
+
+  <article class="testing-detail">
+    <a class="back-link" href="/testing">&larr; TESTING HUB</a>
+
+    <header class="detail-header">
+      <div class="project-summary">
+        {
+          request.projectLogoUrl ? (
+            <img
+              class="project-logo"
+              src={request.projectLogoUrl}
+              alt={`${request.projectTitle} logo`}
+              width="72"
+              height="72"
+            />
+          ) : (
+            <div class="project-logo project-initial" aria-hidden="true">
+              {(request.projectTitle.trim()[0] ?? '?').toUpperCase()}
+            </div>
+          )
+        }
+        <div class="summary-content">
+          <div class="summary-heading">
+            <h1>{request.projectTitle}</h1>
+            <div class="meta-row">
+              <span class="status-badge" style={projectStatusStyle}>{projectStatusLabel}</span>
+              <Tag>{request.projectCategory}</Tag>
+              <span class="request-status" data-status={request.status}>{requestStatusLabel} REQUEST</span>
+            </div>
+          </div>
+          <p class="summary-description">{request.projectDescription}</p>
+          <div class="summary-meta">
+            <time datetime={request.createdAt.toISOString()}>
+              Requested {formatDate(request.createdAt)}
+            </time>
+            {
+              request.projectExternalUrl && (
+                <a class="project-link" href={request.projectExternalUrl} target="_blank" rel="noreferrer">
+                  VISIT PROJECT &rarr;
+                </a>
+              )
+            }
+          </div>
+        </div>
+      </div>
+
+      {
+        isProjectOwner && request.status === 'open' && (
+          <CloseTestRequestButton client:load testRequestId={request.id} />
+        )
+      }
+    </header>
+
+    <section class="detail-section request-notes-section" aria-labelledby="request-notes-heading">
+      <h2 id="request-notes-heading">REQUEST NOTES</h2>
+      {
+        request.notes?.trim() ? (
+          <p class="request-notes">{request.notes}</p>
+        ) : (
+          <p class="notice">The owner did not add any notes to this request.</p>
+        )
+      }
+    </section>
+
+    {
+      request.projectTechStack.length > 0 && (
+        <section class="detail-section" aria-labelledby="tech-stack-heading">
+          <h2 id="tech-stack-heading">PROJECT STACK</h2>
+          <div class="tag-list">
+            {request.projectTechStack.map((technology) => <Tag>{technology}</Tag>)}
+          </div>
+        </section>
+      )
+    }
+
+    {
+      !isProjectOwner && request.status === 'open' && (
+        <section class="detail-section report-form-section" aria-labelledby="report-form-heading">
+          <TestReportForm client:load testRequestId={request.id} signedIn={Boolean(currentUser)} />
+        </section>
+      )
+    }
+
+    {
+      request.status === 'closed' && (
+        <p class="closed-notice" role="status">
+          This testing request is closed. New reports are no longer being accepted.
+        </p>
+      )
+    }
+
+    <section class="detail-section reports-section" aria-labelledby="reports-heading">
+      <header class="section-heading-row">
+        <h2 id="reports-heading">SUBMITTED REPORTS</h2>
+        <span class="section-count">{reports.length} report{reports.length === 1 ? '' : 's'}</span>
+      </header>
+
+      {
+        loadError && reports.length === 0 ? (
+          <p class="notice" role="alert">Could not load submitted reports right now. Try again shortly.</p>
+        ) : reports.length === 0 ? (
+          <p class="notice">No reports have been submitted yet. Be the first tester to share feedback.</p>
+        ) : (
+          <ol class="reports-list">
+            {reports.map((report) => (
+              <li>
+                <article class="report-card">
+                  <header class="report-header">
+                    <div>
+                      <p class="report-tester">{report.testerName}</p>
+                      <p class="report-tester-id">TESTER {report.testerId.slice(0, 8)}…</p>
+                    </div>
+                    <time datetime={report.createdAt.toISOString()}>{formatDate(report.createdAt)}</time>
+                  </header>
+                  <div class="report-content">
+                    <div>
+                      <h3>SUMMARY</h3>
+                      <p>{report.summary}</p>
+                    </div>
+                    <div>
+                      <h3>BUGS / UX DETAILS</h3>
+                      <p>{report.bugsFound}</p>
+                    </div>
+                  </div>
+                </article>
+              </li>
+            ))}
+          </ol>
+        )
+      }
+    </section>
+  </article>
+</Layout>
+
+<style>
+  .testing-detail {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 56px 32px 96px;
+  }
+
+  .back-link {
+    display: inline-block;
+    margin-bottom: 32px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-family: var(--font-body);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+  }
+
+  .back-link:hover,
+  .project-link:hover {
+    color: var(--accent-hover);
+  }
+
+  .detail-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 28px;
+  }
+
+  .project-summary {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+    min-width: 0;
+  }
+
+  .project-logo {
+    width: 72px;
+    height: 72px;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  .project-initial {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface);
+    color: var(--accent);
+    font-family: var(--font-display);
+    font-size: 20px;
+  }
+
+  .summary-content {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .summary-heading h1 {
+    margin: 0;
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    font-size: 26px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .meta-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .status-badge,
+  .request-status {
+    display: inline-flex;
+    align-items: center;
+    border: 1px var(--badge-border-style, solid) var(--badge-border, var(--text-secondary));
+    border-radius: var(--radius-sm);
+    background: var(--badge-bg, transparent);
+    color: var(--badge-fg, var(--text-secondary));
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    line-height: 1.4;
+    padding: 3px 8px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .request-status {
+    border-color: var(--surface-border);
+    background: transparent;
+    color: var(--text-secondary);
+  }
+
+  .request-status[data-status='open'] {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .summary-description {
+    margin: 28px 0 0;
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .summary-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 18px;
+    color: var(--text-secondary);
+    font-family: var(--font-body);
+    font-size: 12px;
+  }
+
+  .project-link {
+    color: var(--accent);
+    text-decoration: none;
+    letter-spacing: 0.08em;
+  }
+
+  .detail-section {
+    margin-top: 48px;
+  }
+
+  .detail-section h2,
+  .section-heading-row h2 {
+    margin: 0 0 16px;
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+  }
+
+  .request-notes {
+    margin: 0;
+    padding: 20px 22px;
+    background: var(--surface);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .report-form-section {
+    margin-top: 52px;
+  }
+
+  .closed-notice,
+  .notice {
+    margin: 28px 0 0;
+    padding: 18px 20px;
+    background: var(--surface);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+    color: var(--text-secondary);
+    font-family: var(--font-body);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .closed-notice {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .reports-section {
+    margin-top: 56px;
+  }
+
+  .section-heading-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .section-heading-row h2 {
+    margin-bottom: 0;
+  }
+
+  .section-count {
+    color: var(--text-secondary);
+    font-family: var(--font-body);
+    font-size: 12px;
+  }
+
+  .reports-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .report-card {
+    padding: 22px 24px;
+    background: var(--surface);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+  }
+
+  .report-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px dotted var(--surface-border);
+  }
+
+  .report-header time {
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    font-family: var(--font-body);
+    font-size: 12px;
+  }
+
+  .report-tester,
+  .report-tester-id {
+    margin: 0;
+    font-family: var(--font-body);
+  }
+
+  .report-tester {
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .report-tester-id {
+    margin-top: 5px;
+    color: var(--text-secondary);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+  }
+
+  .report-content {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    padding-top: 18px;
+  }
+
+  .report-content h3 {
+    margin: 0 0 8px;
+    color: var(--accent);
+    font-family: var(--font-body);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+
+  .report-content p {
+    margin: 0;
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 700px) {
+    .testing-detail {
+      padding: 40px 20px 72px;
+    }
+
+    .detail-header {
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .summary-heading h1 {
+      font-size: 20px;
+    }
+
+    .project-summary {
+      gap: 14px;
+    }
+
+    .project-logo {
+      width: 56px;
+      height: 56px;
+    }
+
+    .detail-header > .ctr {
+      align-self: flex-end;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .report-card {
+      padding: 18px;
+    }
+
+    .report-content {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
