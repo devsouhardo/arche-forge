@@ -1,6 +1,7 @@
 ---
 import { eq, sql } from 'drizzle-orm';
 
+import ReportButton from '../../components/islands/ReportButton';
 import Button from '../../components/ui/Button.astro';
 import StatBadge from '../../components/ui/StatBadge.astro';
 import Tag from '../../components/ui/Tag.astro';
@@ -134,6 +135,10 @@ const jsonLd = serializeJsonLd({
       )
     }
 
+    <div class="report-row">
+      <ReportButton client:load targetType="project" targetId={project.id} />
+    </div>
+
     {
       project.techStack.length > 0 && (
         <section class="detail-section">
@@ -266,6 +271,12 @@ const jsonLd = serializeJsonLd({
 
   .actions {
     margin-top: 28px;
+  }
+
+  .report-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 18px;
   }
 
   .detail-section {
