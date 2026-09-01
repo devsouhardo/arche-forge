@@ -4,6 +4,9 @@ import { ActionError } from 'astro:actions';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import type { APIContext } from 'astro';
 
+import { db } from '../db/client';
+import { profiles } from '../db/schema';
+
 export interface SessionUser {
   id: string;
   email: string;
@@ -126,6 +129,19 @@ async function establishSession(context: AuthContext, remoteCookie: string): Pro
   setRefreshCookie(context, remoteCookiePair);
 }
 
+/**
+ * Creates the profiles row for a user if it doesn't exist yet. Called once at
+ * sign-up, and again at sign-in as a backstop for accounts created before this
+ * existed — onConflictDoNothing keeps the backstop a no-op for everyone else,
+ * so it stays safe to call on every sign-in without a read-before-write.
+ */
+async function ensureProfile(user: SessionUser): Promise<void> {
+  await db
+    .insert(profiles)
+    .values({ userId: user.id, username: user.id })
+    .onConflictDoNothing({ target: profiles.userId });
+}
+
 export async function signUpEmail(
   input: { name: string; email: string; password: string },
   context: AuthContext,
@@ -143,6 +159,7 @@ export async function signUpEmail(
   const remoteCookie = res.headers.get('set-cookie');
   if (!remoteCookie) throw new Error('Sign-up succeeded but no session cookie was returned');
   await establishSession(context, remoteCookie);
+  await ensureProfile(body.user);
   return body.user;
 }
 
@@ -163,6 +180,7 @@ export async function signInEmail(
   const remoteCookie = res.headers.get('set-cookie');
   if (!remoteCookie) throw new Error('Sign-in succeeded but no session cookie was returned');
   await establishSession(context, remoteCookie);
+  await ensureProfile(body.user);
   return body.user;
 }
 
