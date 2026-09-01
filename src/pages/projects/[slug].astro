@@ -1,11 +1,14 @@
 ---
-import { eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 
+import CommentThread from '../../components/islands/CommentThread.tsx';
+import type { CommentItem } from '../../components/islands/CommentThread.tsx';
+import LikeButton from '../../components/islands/LikeButton.tsx';
 import Button from '../../components/ui/Button.astro';
 import StatBadge from '../../components/ui/StatBadge.astro';
 import Tag from '../../components/ui/Tag.astro';
 import { db } from '../../db/client';
-import { projects } from '../../db/schema';
+import { comments, likes, profiles, projects } from '../../db/schema';
 import Layout from '../../layouts/Layout.astro';
 
 // Server-rendered: the DB read and the view-count write must happen per request.
@@ -17,14 +20,88 @@ if (!slug) {
   return Astro.rewrite('/404');
 }
 
-// Atomic increment (NOT read-modify-write) that also returns the updated row,
-// so a single statement both records the view and fetches the project. A
-// missing slug matches zero rows and yields `undefined` -> real 404.
-const [project] = await db
-  .update(projects)
-  .set({ viewCount: sql`${projects.viewCount} + 1` })
-  .where(eq(projects.slug, slug))
-  .returning();
+const currentUser = Astro.locals.user;
+
+// Everything DB-backed lives in one try/catch so the page degrades to a real
+// 404 (rather than a 500) when there is no live database — same defensive
+// posture as `src/pages/projects/index.astro`.
+let project: typeof projects.$inferSelect | undefined;
+let initialComments: CommentItem[] = [];
+let initialLikeCount = 0;
+let initialLiked = false;
+let currentUserName: string | null = null;
+
+try {
+  // Atomic increment (NOT read-modify-write) that also returns the updated row,
+  // so a single statement both records the view and fetches the project. A
+  // missing slug matches zero rows and yields `undefined` -> real 404.
+  const [row] = await db
+    .update(projects)
+    .set({ viewCount: sql`${projects.viewCount} + 1` })
+    .where(eq(projects.slug, slug))
+    .returning();
+  project = row;
+
+  if (project) {
+    const projectId = project.id;
+
+    // Comment list, newest first. `comments.authorId` is a bare uuid (no `users`
+    // table), so LEFT JOIN `profiles` for a display name / avatar and fall back
+    // to a truncated id when the author has no profile row.
+    const commentRows = await db
+      .select({
+        id: comments.id,
+        authorId: comments.authorId,
+        body: comments.body,
+        createdAt: comments.createdAt,
+        username: profiles.username,
+        avatarUrl: profiles.avatarUrl,
+      })
+      .from(comments)
+      .leftJoin(profiles, eq(profiles.userId, comments.authorId))
+      .where(and(eq(comments.targetType, 'project'), eq(comments.targetId, projectId)))
+      .orderBy(desc(comments.createdAt));
+
+    initialComments = commentRows.map((c) => ({
+      id: c.id,
+      authorId: c.authorId,
+      authorName: c.username ?? `${c.authorId.slice(0, 8)}…`,
+      avatarUrl: c.avatarUrl,
+      body: c.body,
+      createdAt: c.createdAt.toISOString(),
+    }));
+
+    const [likeAgg] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(likes)
+      .where(and(eq(likes.targetType, 'project'), eq(likes.targetId, projectId)));
+    initialLikeCount = Number(likeAgg?.count ?? 0);
+
+    if (currentUser) {
+      const [mine] = await db
+        .select({ userId: likes.userId })
+        .from(likes)
+        .where(
+          and(
+            eq(likes.userId, currentUser.id),
+            eq(likes.targetType, 'project'),
+            eq(likes.targetId, projectId),
+          ),
+        )
+        .limit(1);
+      initialLiked = Boolean(mine);
+
+      const [profile] = await db
+        .select({ username: profiles.username })
+        .from(profiles)
+        .where(eq(profiles.userId, currentUser.id))
+        .limit(1);
+      currentUserName = profile?.username ?? `${currentUser.id.slice(0, 8)}…`;
+    }
+  }
+} catch (error) {
+  console.error('[projects/[slug]] query failed', error);
+}
 
 if (!project) {
   return Astro.rewrite('/404');
@@ -169,7 +246,25 @@ const jsonLd = serializeJsonLd({
           </svg>
         </Fragment>
       </StatBadge>
+
+      <LikeButton
+        client:load
+        projectId={project.id}
+        initialCount={initialLikeCount}
+        initialLiked={initialLiked}
+        signedIn={Boolean(currentUser)}
+      />
     </div>
+
+    <section class="detail-section">
+      <CommentThread
+        client:load
+        projectId={project.id}
+        currentUserId={currentUser?.id ?? null}
+        currentUserName={currentUserName}
+        initialComments={initialComments}
+      />
+    </section>
   </article>
 </Layout>
 
