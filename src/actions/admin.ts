@@ -6,8 +6,8 @@ import { db } from '../db/client';
 import { projectStatusValues, projects, reports } from '../db/schema';
 import { requireAdmin } from '../lib/auth';
 
-const projectId = z.string().uuid('Project id must be a valid UUID');
-const reportId = z.string().uuid('Report id must be a valid UUID');
+const projectId = z.uuid('Project id must be a valid UUID');
+const reportId = z.uuid('Report id must be a valid UUID');
 
 const adminFlagProjectInput = z.object({
   project_id: projectId,

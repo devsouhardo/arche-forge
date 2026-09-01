@@ -11,11 +11,11 @@ import { recomputeReputation } from '../lib/reputation-recompute';
 const POST_COMMENT_WINDOW_MS = 10 * 60 * 1000;
 const POST_COMMENT_LIMIT = 20;
 
-const commentId = z.string().uuid('Comment id must be a valid UUID');
+const commentId = z.uuid('Comment id must be a valid UUID');
 
 const postCommentInput = z.object({
   target_type: z.enum(commentTargetTypeValues),
-  target_id: z.string().uuid('Target id must be a valid UUID'),
+  target_id: z.uuid('Target id must be a valid UUID'),
   body: z.string().trim().min(1, 'Comment body is required'),
 });
 

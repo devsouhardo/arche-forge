@@ -12,7 +12,7 @@ const REPORT_LIMIT = 10;
 
 const reportContentInput = z.object({
   target_type: z.enum(reportTargetTypeValues),
-  target_id: z.string().uuid('Target id must be a valid UUID'),
+  target_id: z.uuid('Target id must be a valid UUID'),
   reason: z.string().trim().min(1, 'Report reason is required'),
 });
 

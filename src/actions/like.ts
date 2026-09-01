@@ -8,7 +8,7 @@ import { requireUser } from '../lib/auth';
 
 const toggleLikeInput = z.object({
   target_type: z.enum(likeTargetTypeValues),
-  target_id: z.string().uuid('Target id must be a valid UUID'),
+  target_id: z.uuid('Target id must be a valid UUID'),
 });
 
 export const toggleLike = defineAction({

@@ -8,11 +8,9 @@ import { requireUser } from '../lib/auth';
 import { recomputeReputation } from '../lib/reputation-recompute';
 import { slugify } from '../lib/slugify';
 
-const projectUrl = z
-  .string()
-  .trim()
-  .url('Must be a valid URL')
-  .max(2048, 'URL must be 2048 characters or fewer');
+// z.url() trims whitespace internally as part of its format check and returns the
+// trimmed value, so a separate .trim() is redundant here (unlike z.uuid()/z.email()).
+const projectUrl = z.url('Must be a valid URL').max(2048, 'URL must be 2048 characters or fewer');
 
 const optionalProjectUrl = projectUrl
   .or(z.literal(''))

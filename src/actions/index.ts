@@ -1,5 +1,5 @@
 import { ActionError, defineAction } from 'astro:actions';
-import { z } from 'astro:schema';
+import { z } from 'astro/zod';
 
 import { signInEmail, signOutUser, signUpEmail } from '../lib/auth';
 import { adminFlagProject, resolveReport } from './admin';
@@ -37,7 +37,7 @@ export const server = {
     accept: 'form',
     input: z.object({
       name: z.string().min(1, 'Name is required'),
-      email: z.string().email(),
+      email: z.email(),
       password: z.string().min(8, 'Password must be at least 8 characters'),
     }),
     handler: async (input, context) => {
@@ -52,7 +52,7 @@ export const server = {
   signIn: defineAction({
     accept: 'form',
     input: z.object({
-      email: z.string().email(),
+      email: z.email(),
       password: z.string().min(1, 'Password is required'),
     }),
     handler: async (input, context) => {
