@@ -1,0 +1,135 @@
+---
+kind: domain
+domain: milestone-sweep
+status: active
+goal: Drive a GitHub milestone to completion by dispatching each newly-unblocked issue to an orchestrated coding subagent, merging its PR, and repeating until no open issues remain.
+cadence: manual
+---
+
+# milestone-sweep — clear a milestone's issue backlog via orchestrated workers
+
+Consumes: open issues in a milestone (`gh issue list --milestone`), their `Depends on: #N`
+dependency lines, and the `blocked` label maintained by
+`.github/workflows/unblock-issues.yml`. Produces: merged PRs (squash, branch deleted, per
+`CONTRIBUTING.md`), closed issues, and this README's `## Timeline` as the run log.
+
+Loop shape per sweep: list open issues in the milestone → filter to those without `blocked` →
+dispatch each to an Orca-orchestrated subagent (one per issue, worked sequentially in one
+worktree unless told otherwise) with the issue body as the task spec → wait for `worker_done` →
+verify the PR via `gh pr view` → squash-merge + delete branch → confirm the issue auto-closed →
+re-list open issues (the unblock-issues workflow fires on `issues: closed` and clears `blocked`
+off newly-unblocked issues) → repeat until the milestone has zero open issues.
+
+## Current focus
+M0 is fully closed (6/6). M1 has 10 issues merged; remaining M1/M2/M3 issues are mostly
+frontend pages blocked on earlier frontend work. Cross-milestone unblocked backend issues
+(#28, #32, #35) were swept out of order across M4/M5/M6 on user request — worth periodically
+re-scanning *all* open issues (not just the current milestone) for anything unblocked.
+
+## Backlog
+- [ ] Continue sweeping M1's remaining open issues (or re-scan across all milestones for
+  unblocked issues, per this run's finding).
+- [ ] Recurring pain point: every M1 backend issue registers its action in
+  `src/actions/index.ts`. Confirmed a real conflict twice (#45/#46, #47/#48, always trivial
+  "keep both") — but a 4-way sweep (#19/#22/#26/#30) showed it's not guaranteed: 3 of the 4
+  touched `index.ts` and git's 3-way merge auto-resolved all of them cleanly with zero manual
+  conflict, likely because each PR's diff hunk landed on non-adjacent lines this time. Still
+  worth flagging to the user as a candidate for a decision (e.g. per-feature action barrel
+  files) if a real conflict keeps recurring — but don't assume every sweep needs manual
+  resolution; always do the real trial merge to find out first.
+- [ ] Reminder: when reusing a worker's terminal for the next task in the same worktree, the
+  terminal is left on the PREVIOUS task's feature branch — always `git checkout main && git
+  pull` (or instruct the worker to) before/immediately after dispatching the next task, ideally
+  before dispatch rather than racing a mid-flight correction message.
+- [ ] Worth a `doc` on the coordinator-session-scoped MCP connector issue (a connector can go
+  stale in the coordinator's own session while a freshly-dispatched worker session picks up a
+  working, and possibly differently-scoped, connection) if it recurs on another sweep.
+
+## Evidence & analysis
+(none yet — first real run's findings are below in the Timeline; promote to a `doc` if a
+recurring failure mode emerges, e.g. the Orca-restart dispatch-identity issue hit during this run)
+
+## Metrics
+`metrics/` — TBD. Candidate numbers: issues closed per sweep, PRs merged, worker escalations
+per issue, wall-clock time per issue.
+
+## Timeline
+2026-09-01 | test run — swept M0: dispatched #2 and #4 (independent, no shared deps) to one
+Claude Sonnet high-effort worker via Orca orchestration, sequentially. Hit a real gap: the
+worker's fresh child worktree didn't inherit the gitignored `.env`, so it escalated instead of
+guessing credentials — coordinator copied `.env` in and it resumed. Both merged (PR #40, #41),
+branches deleted, issues auto-closed, which flipped `blocked` off #3 and #5 via the repo's
+unblock-issues workflow. Dispatched #3 and #5 to the same worker next; mid-run the Orca app
+auto-updated and restarted, which desynced the dispatch's terminal identity (`worker_done`
+got rejected as `dispatch_capability_invalid`) and briefly left two duplicate live PTYs in the
+same worktree. Recovered by verifying the real outcome via `gh pr view` (work was genuinely
+done), abandoning the stale dispatch, manually settling the task, and closing the duplicate
+terminal — no data loss, but this is the loop's first known failure mode worth watching for on
+future sweeps. #3 and #5 merged (PR #42, #43); #6 is now the only open M0 issue.
+2026-09-01 | test run (cont.) — user switched default dispatch agent to codex for future
+sweeps. #6 (Vercel deploy) needed a human decision first: the coordinator's Vercel MCP
+connector 403'd linking Sou-hardo/arche-forge under the wrong team (ledgercross-team), then
+went fully unreachable ("not connected") for several minutes — turned out to be scoped to the
+coordinator's own session, not a real outage; a freshly-dispatched Claude worker's session had
+a working connector authenticated to a different, correct team ("sou-hardo"). Re-dispatched
+#6 to a fresh Claude worker (codex has no access to this Claude-native connector) using that
+team; found Vercel was *already* linked with a working production deploy on main and preview
+deployments on PRs — both acceptance criteria already true. Coordinator declined to hand the
+worker a VERCEL_TOKEN for the remaining unverifiable env vars (NEON_AUTH_JWKS_URL, 5 R2 vars —
+R2 isn't wired into app code yet so non-blocking); worker documented the gap in PR #44 and
+closed the issue on the verified criteria. Merged, M0 is now 6/6 closed, 0 open.
+2026-09-01 | swept M1's first two independent, unblocked issues (#7 `submitProject` action,
+#8 R2 image upload) — user asked for the codex worker via `/orchestration` explicitly rather
+than the loop's own default-agent choice. One `run-create`, two `task-create`, dispatched #7
+via `worker-start --agent codex`; on `worker_done` reused the same terminal for #8 via
+`worker-start --terminal <handle>` (had to `git checkout main && git pull` between the two —
+the first worker left the worktree on its feature branch, and main was 3 commits behind
+origin). Both landed real Verify Evidence (curl + Neon queries for #7; curl + live R2 public
+URL fetch for #8) and came back `MEMORY.md`-clean/mergeable with green Vercel checks. Held
+both PRs unmerged per explicit instruction (user wants to review first) — first sweep run
+where merge was deliberately not the coordinator's call. Checked for conflicts since both
+touch `src/lib/auth.ts`/`src/actions/index.ts` (same `requireUser` fix): `auth.ts` diffs are
+byte-identical, `index.ts` additions are independent lines: confirmed via `git merge-tree`
+that #46 applies cleanly on top of #45 with zero conflicts — this check turned out to be
+wrong (see Backlog). User then asked to merge and delete both branches: squash-merged #45
+clean, but #46 then showed a real GitHub `CONFLICTING` state on `src/actions/index.ts` (both
+PRs inserted an import + registry line at the same spot). Resolved by merging `origin/main`
+into `issue-8-image-upload` locally, keeping both entries, verifying `npm run build`, and
+pushing before the squash-merge succeeded. Both branches deleted (local + remote), #7 and #8
+auto-closed. PR #45 (merged), PR #46 (merged).
+2026-09-01 | swept M1's next two unblocked issues (#16 postComment/deleteComment, #17
+toggleLike), again with codex per user instruction, same worktree/terminal reused
+sequentially. Forgot to `git checkout main` before dispatching #17 to the reused terminal —
+it was left on `issue-16-comment-actions`; caught it at "Working (0s)" via `terminal read`
+and corrected with both an orchestration `send --to dispatch:<id>` (mailbox, may not be
+checked mid-task) and a direct `terminal send` (guaranteed seen); worker's PR #48 correctly
+based off `main`, so the direct terminal nudge is the reliable one for this failure mode.
+Both PRs (#47, #48) had real Verify Evidence and green checks. Hit the now-expected
+`src/actions/index.ts` conflict between the two sibling PRs again; resolved the same "keep
+both" way in a throwaway trial-merge branch first, then on the real branch, verified `npm run
+build`, pushed, merged. Both branches deleted, issues closed. PR #47 (merged), PR #48
+(merged).
+2026-09-01 | swept M1's next four unblocked issues (#19 bookmark/follow, #22 postWipUpdate,
+#26 test requests, #30 computeReputation) with codex, same worktree/terminal reused four
+times sequentially. Baked the "git checkout main && git pull first" instruction directly into
+each task spec this time (last sweep's lesson) — no branch mixups across all four dispatches.
+All four landed real Verify Evidence with green checks. Merged in dependency-light order: #49
+first (clean), #52 next (independent `reputation.ts` file, no conflict), then #50 and #51 each
+merged with `origin/main` beforehand — this time git's 3-way merge auto-resolved the
+`src/actions/index.ts` overlap on all three with zero manual conflict-editing (different from
+the #45–48 sweeps, which needed manual "keep both" edits — see Backlog). Verified every trial
+merge locally before pushing/merging regardless, and ran a final `npm run build` on merged
+main. All branches deleted, issues closed. PR #49, #50, #51, #52 (all merged).
+2026-09-01 | user asked to sweep three specific cross-milestone issues (#28 M4, #32 M5, #35
+M6) instead of continuing M1 in order — all three were unblocked (deps already closed: #26,
+#3/#2, #10) despite not being in the current milestone. One codex worker, one worktree,
+reused sequentially across all three via `worker-start --terminal <handle>`, each task spec
+baking in "checkout main && pull first". #32's worker asked a real scoping question: main
+has no merged comment UI yet (#18 still open), so how to satisfy "affordance visible on
+comments"? Answered: build a reusable `ReportButton` now, wire it onto the project detail
+page (real evidence), leave it ready for #18 to mount in the comment thread later, verified
+at the component level — building a throwaway comment UI just to host the button would have
+been scope creep. All three landed real Verify Evidence (Neon queries, SSR output, a 20x
+concurrent-load check for #35's atomic view_count) with green Vercel checks and merged
+clean — no `src/actions/index.ts` conflicts this run since each merge fast-forwarded before
+the next dispatch. All branches deleted, issues closed. PR #57, #61, #62 (all merged).

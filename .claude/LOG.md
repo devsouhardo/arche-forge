@@ -44,3 +44,46 @@ Refs: [#56](https://github.com/Sou-hardo/arche-forge/pull/56) (#12),
 [#59](https://github.com/Sou-hardo/arche-forge/pull/59) (#13),
 [#60](https://github.com/Sou-hardo/arche-forge/pull/60) (#14),
 [#58](https://github.com/Sou-hardo/arche-forge/pull/58) (#18).
+
+## 2026-09-01 · milestone-sweep loop created + first run · #ops
+What: New loop to clear a GitHub milestone's issue backlog via Orca-orchestrated subagents (dispatch → verify PR → squash-merge → delete branch → repeat). First run swept M0 issues #2, #4, #3, #5 (all merged); #6 is the last open M0 issue and is now unblocked. Surfaced a real failure mode: an Orca app auto-restart mid-sweep desynced dispatch identity and briefly duplicated the worker's terminal — recovered without data loss.
+Refs: [milestone-sweep](domains/milestone-sweep/README.md) (new), PR #40, #41, #42, #43.
+
+## 2026-09-01 · M0 milestone fully closed · #ops
+What: Closed out M0 (6/6 issues) by dispatching #6 (Vercel deploy pipeline) to a fresh Claude worker after the coordinator's own Vercel MCP connector went stale (403'd on the wrong team, then dropped entirely — scoped to that one session, not a real outage). Found Vercel was already linked with a working prod deploy + PR previews; merged PR #44 on that basis, deferring unverifiable env vars (JWKS, R2 — R2 unused so far) to manual dashboard confirmation.
+Refs: [milestone-sweep](domains/milestone-sweep/README.md) (updated), PR #44.
+
+## 2026-09-01 · M1 sweep: #7, #8 dispatched to codex, merged · #ops
+What: Swept M1's first two unblocked issues (submitProject action #7, R2 image upload #8) via
+Orca orchestration with codex as the explicitly-requested worker agent, one worktree
+sequentially. Both landed real Verify Evidence with green checks. `git merge-tree` falsely
+predicted no conflict between the two PRs' shared `src/actions/index.ts` edit; the real
+squash-merge hit a genuine conflict, resolved by merging main into the PR branch, keeping
+both entries, and re-verifying the build before merging. Both branches deleted, issues closed.
+Refs: [milestone-sweep](domains/milestone-sweep/README.md) (updated), PR #45, #46.
+
+## 2026-09-01 · M1 sweep: #16, #17 dispatched to codex, merged · #ops
+What: Swept M1's next two unblocked issues (comment actions #16, toggleLike #17) via codex
+workers in one reused worktree/terminal. Caught the reused terminal starting on the prior
+task's leftover branch at "Working (0s)" and corrected it via a direct terminal nudge before
+it committed anything. Hit the same `src/actions/index.ts` conflict pattern as #45/#46 between
+sibling action PRs — same trivial "keep both" fix, verified with a real trial merge first.
+Refs: [milestone-sweep](domains/milestone-sweep/README.md) (updated), PR #47, #48.
+
+## 2026-09-01 · M1 sweep: #19, #22, #26, #30 dispatched to codex, merged · #ops
+What: Swept four more M1 issues (bookmark/follow #19, postWipUpdate #22, test requests #26,
+computeReputation #30) via one codex worker reused sequentially across all four. Fixed last
+sweep's branch-mixup gap by baking "checkout main && pull first" into each task spec directly
+— no correction needed this run. Merged in an order that minimized conflict churn; the
+recurring `src/actions/index.ts` overlap across three of the four PRs auto-resolved via git's
+3-way merge this time with no manual edits needed (unlike prior sweeps).
+Refs: [milestone-sweep](domains/milestone-sweep/README.md) (updated), PR #49, #50, #51, #52.
+
+## 2026-09-01 · cross-milestone sweep: #28, #32, #35 dispatched to codex, merged · #ops
+What: Swept three specific unblocked issues spanning M4/M5/M6 (submitTestReport #28,
+reportContent + report affordance #32, view/click counters #35) via one codex worker reused
+sequentially in one worktree. #32's worker flagged that main has no merged comment UI yet
+(#18 open); resolved by building a reusable `ReportButton` now and deferring comment-thread
+integration to #18 rather than building throwaway UI. All three landed real Verify Evidence
+(DB queries, SSR output, a 20x concurrent-load check) with green checks; no merge conflicts.
+Refs: [milestone-sweep](domains/milestone-sweep/README.md) (updated), PR #57, #61, #62.
