@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   pgTable,
   uuid,
@@ -9,6 +10,8 @@ import {
   jsonb,
   primaryKey,
   index,
+  check,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 // `users` is owned by Neon Auth — not defined here. `profiles.userId` and every
@@ -19,7 +22,17 @@ import {
 export const projectStatusValues = ['released', 'beta', 'wip', 'seeking_testers'] as const;
 export const testRequestStatusValues = ['open', 'closed'] as const;
 export const reportStatusValues = ['open', 'resolved'] as const;
-export const targetTypeValues = ['project', 'wip_update'] as const;
+export const commentTargetTypeValues = ['project', 'wip_update'] as const;
+export const likeTargetTypeValues = ['project', 'wip_update'] as const;
+export const reportTargetTypeValues = ['project', 'comment'] as const;
+
+// Builds a CHECK constraint restricting `column` to `values`, so the DB rejects an
+// out-of-range target_type in addition to the ORM/zod layers. Uses sql.raw (not bound
+// params) because a CHECK constraint's expression must be a literal, not a placeholder.
+function targetTypeCheck(name: string, column: AnyPgColumn, values: readonly string[]) {
+  const list = values.map((value) => `'${value}'`).join(', ');
+  return check(name, sql`${column} in (${sql.raw(list)})`);
+}
 
 export const profiles = pgTable('profiles', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -79,22 +92,28 @@ export const comments = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     authorId: uuid('author_id').notNull(),
-    targetType: varchar('target_type', { length: 32, enum: targetTypeValues }).notNull(),
+    targetType: varchar('target_type', { length: 32, enum: commentTargetTypeValues }).notNull(),
     targetId: uuid('target_id').notNull(),
     body: text('body').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index('comments_target_idx').on(table.targetType, table.targetId)],
+  (table) => [
+    index('comments_target_idx').on(table.targetType, table.targetId),
+    targetTypeCheck('comments_target_type_check', table.targetType, commentTargetTypeValues),
+  ],
 );
 
 export const likes = pgTable(
   'likes',
   {
     userId: uuid('user_id').notNull(),
-    targetType: varchar('target_type', { length: 32 }).notNull(),
+    targetType: varchar('target_type', { length: 32, enum: likeTargetTypeValues }).notNull(),
     targetId: uuid('target_id').notNull(),
   },
-  (table) => [primaryKey({ columns: [table.userId, table.targetType, table.targetId] })],
+  (table) => [
+    primaryKey({ columns: [table.userId, table.targetType, table.targetId] }),
+    targetTypeCheck('likes_target_type_check', table.targetType, likeTargetTypeValues),
+  ],
 );
 
 export const bookmarks = pgTable(
@@ -148,12 +167,16 @@ export const testReports = pgTable('test_reports', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const reports = pgTable('reports', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  targetType: varchar('target_type', { length: 32 }).notNull(),
-  targetId: uuid('target_id').notNull(),
-  reporterId: uuid('reporter_id').notNull(),
-  reason: text('reason').notNull(),
-  status: varchar('status', { length: 32, enum: reportStatusValues }).notNull().default('open'),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const reports = pgTable(
+  'reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    targetType: varchar('target_type', { length: 32, enum: reportTargetTypeValues }).notNull(),
+    targetId: uuid('target_id').notNull(),
+    reporterId: uuid('reporter_id').notNull(),
+    reason: text('reason').notNull(),
+    status: varchar('status', { length: 32, enum: reportStatusValues }).notNull().default('open'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [targetTypeCheck('reports_target_type_check', table.targetType, reportTargetTypeValues)],
+);

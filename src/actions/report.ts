@@ -3,13 +3,11 @@ import { z } from 'astro/zod';
 import { eq } from 'drizzle-orm';
 
 import { db } from '../db/client';
-import { comments, projects, reports } from '../db/schema';
+import { comments, projects, reportTargetTypeValues, reports } from '../db/schema';
 import { requireUser } from '../lib/auth';
 
-const reportTargetType = z.enum(['project', 'comment']);
-
 const reportContentInput = z.object({
-  target_type: reportTargetType,
+  target_type: z.enum(reportTargetTypeValues),
   target_id: z.string().uuid('Target id must be a valid UUID'),
   reason: z.string().trim().min(1, 'Report reason is required'),
 });
