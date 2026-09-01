@@ -1,5 +1,6 @@
 import 'dotenv/config';
 
+import { ActionError } from 'astro:actions';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import type { APIContext } from 'astro';
 
@@ -9,6 +10,9 @@ export interface SessionUser {
   name: string;
   emailVerified: boolean;
 }
+
+type AuthContext = Pick<APIContext, 'cookies' | 'url' | 'locals'> &
+  Partial<Pick<APIContext, 'redirect'>>;
 
 const SESSION_COOKIE = 'session';
 
@@ -64,7 +68,7 @@ async function exchangeForJwt(remoteSessionCookie: string): Promise<string> {
   return token;
 }
 
-function setSessionCookie(context: APIContext, jwt: string) {
+function setSessionCookie(context: AuthContext, jwt: string) {
   context.cookies.set(SESSION_COOKIE, jwt, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
@@ -76,7 +80,7 @@ function setSessionCookie(context: APIContext, jwt: string) {
 
 export async function signUpEmail(
   input: { name: string; email: string; password: string },
-  context: APIContext,
+  context: AuthContext,
 ): Promise<SessionUser> {
   const origin = context.url.origin;
   const res = await neonAuthFetch('/sign-up/email', {
@@ -97,7 +101,7 @@ export async function signUpEmail(
 
 export async function signInEmail(
   input: { email: string; password: string },
-  context: APIContext,
+  context: AuthContext,
 ): Promise<SessionUser> {
   const origin = context.url.origin;
   const res = await neonAuthFetch('/sign-in/email', {
@@ -116,11 +120,11 @@ export async function signInEmail(
   return body.user;
 }
 
-export function signOutUser(context: APIContext): void {
+export function signOutUser(context: AuthContext): void {
   context.cookies.delete(SESSION_COOKIE, { path: '/' });
 }
 
-export async function getSession(context: APIContext): Promise<SessionUser | null> {
+export async function getSession(context: AuthContext): Promise<SessionUser | null> {
   const jwt = context.cookies.get(SESSION_COOKIE)?.value;
   if (!jwt) return null;
 
@@ -138,10 +142,14 @@ export async function getSession(context: APIContext): Promise<SessionUser | nul
  * `try { ... } catch (r) { if (r instanceof Response) return r; throw r; }`.
  * Actions/endpoints can let it propagate as-is.
  */
-export async function requireUser(context: APIContext): Promise<SessionUser> {
+export async function requireUser(context: AuthContext): Promise<SessionUser> {
   const user = context.locals.user ?? (await getSession(context));
   if (!user) {
-    throw context.redirect('/sign-in');
+    if (typeof context.redirect === 'function') {
+      throw context.redirect('/sign-in');
+    }
+
+    throw new ActionError({ code: 'UNAUTHORIZED', message: 'Authentication is required' });
   }
   return user;
 }

@@ -37,6 +37,7 @@ export const projects = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     ownerId: uuid('owner_id').notNull(),
     title: varchar('title', { length: 255 }).notNull(),
+    slug: varchar('slug', { length: 255 }).notNull().unique(),
     description: text('description').notNull(),
     category: varchar('category', { length: 64 }).notNull(),
     techStack: text('tech_stack').array().notNull().default([]),
