@@ -3,8 +3,10 @@ import { z } from 'astro/zod';
 import { eq } from 'drizzle-orm';
 
 import { db } from '../db/client';
-import { comments, targetTypeValues } from '../db/schema';
+import { comments, profiles, targetTypeValues } from '../db/schema';
 import { isAdmin, requireUser } from '../lib/auth';
+import { computeReputation } from '../lib/reputation';
+import { getReputationCounts } from '../lib/reputation-recompute';
 
 const commentId = z.string().uuid('Comment id must be a valid UUID');
 
@@ -40,6 +42,17 @@ export const postComment = defineAction({
 
     if (!comment) {
       throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'Comment could not be created' });
+    }
+
+    const reputationScore = computeReputation(await getReputationCounts(user.id));
+    const [profile] = await db
+      .update(profiles)
+      .set({ reputationScore })
+      .where(eq(profiles.userId, user.id))
+      .returning({ id: profiles.id });
+
+    if (!profile) {
+      throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'Profile reputation could not be updated' });
     }
 
     return comment;
