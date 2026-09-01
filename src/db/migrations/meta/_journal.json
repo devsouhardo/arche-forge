@@ -8,6 +8,13 @@
       "when": 1788238065804,
       "tag": "0000_sleepy_wraith",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1788243143179,
+      "tag": "0001_add-project-slug",
+      "breakpoints": true
     }
   ]
 }
