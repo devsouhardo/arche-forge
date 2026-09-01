@@ -1,0 +1,3 @@
+ALTER TABLE "comments" ADD CONSTRAINT "comments_target_type_check" CHECK ("comments"."target_type" in ('project', 'wip_update'));--> statement-breakpoint
+ALTER TABLE "likes" ADD CONSTRAINT "likes_target_type_check" CHECK ("likes"."target_type" in ('project', 'wip_update'));--> statement-breakpoint
+ALTER TABLE "reports" ADD CONSTRAINT "reports_target_type_check" CHECK ("reports"."target_type" in ('project', 'comment'));

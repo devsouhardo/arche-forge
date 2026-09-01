@@ -3,11 +3,11 @@ import { z } from 'astro/zod';
 import { and, eq, sql } from 'drizzle-orm';
 
 import { db } from '../db/client';
-import { likes, targetTypeValues } from '../db/schema';
+import { likes, likeTargetTypeValues } from '../db/schema';
 import { requireUser } from '../lib/auth';
 
 const toggleLikeInput = z.object({
-  target_type: z.enum(targetTypeValues),
+  target_type: z.enum(likeTargetTypeValues),
   target_id: z.string().uuid('Target id must be a valid UUID'),
 });
 

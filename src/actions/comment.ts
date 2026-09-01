@@ -3,14 +3,14 @@ import { z } from 'astro/zod';
 import { eq } from 'drizzle-orm';
 
 import { db, dbTx } from '../db/client';
-import { comments, targetTypeValues } from '../db/schema';
+import { commentTargetTypeValues, comments } from '../db/schema';
 import { isAdmin, requireUser } from '../lib/auth';
 import { recomputeReputation } from '../lib/reputation-recompute';
 
 const commentId = z.string().uuid('Comment id must be a valid UUID');
 
 const postCommentInput = z.object({
-  target_type: z.enum(targetTypeValues),
+  target_type: z.enum(commentTargetTypeValues),
   target_id: z.string().uuid('Target id must be a valid UUID'),
   body: z.string().trim().min(1, 'Comment body is required'),
 });
