@@ -5,7 +5,11 @@ import { eq } from 'drizzle-orm';
 import { db, dbTx } from '../db/client';
 import { commentTargetTypeValues, comments } from '../db/schema';
 import { isAdmin, requireUser } from '../lib/auth';
+import { enforceRateLimit } from '../lib/rateLimit';
 import { recomputeReputation } from '../lib/reputation-recompute';
+
+const POST_COMMENT_WINDOW_MS = 10 * 60 * 1000;
+const POST_COMMENT_LIMIT = 20;
 
 const commentId = z.string().uuid('Comment id must be a valid UUID');
 
@@ -22,6 +26,7 @@ export const postComment = defineAction({
   input: postCommentInput,
   handler: async (input, context) => {
     const user = await requireUser(context);
+    await enforceRateLimit('postComment', context, { limit: POST_COMMENT_LIMIT, windowMs: POST_COMMENT_WINDOW_MS });
 
     return await dbTx.transaction(async (tx) => {
       const [comment] = await tx

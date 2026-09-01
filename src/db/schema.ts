@@ -180,3 +180,15 @@ export const reports = pgTable(
   },
   (table) => [targetTypeCheck('reports_target_type_check', table.targetType, reportTargetTypeValues)],
 );
+
+// Backs src/lib/rateLimit.ts's fixed-window counter. A row per (key, window) rather than an
+// in-process Map so the count is shared across serverless instances.
+export const rateLimits = pgTable(
+  'rate_limits',
+  {
+    key: varchar('key', { length: 255 }).notNull(),
+    windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
+    count: integer('count').notNull().default(1),
+  },
+  (table) => [primaryKey({ columns: [table.key, table.windowStart] })],
+);

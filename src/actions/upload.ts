@@ -3,8 +3,12 @@ import { z } from 'astro/zod';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 
 import { requireUser } from '../lib/auth';
+import { enforceRateLimit } from '../lib/rateLimit';
 
 export const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+
+const UPLOAD_WINDOW_MS = 60 * 60 * 1000;
+const UPLOAD_LIMIT = 20;
 
 const uploadInput = z.object({
   file: z
@@ -44,6 +48,7 @@ export const uploadImage = defineAction({
   input: uploadInput,
   handler: async ({ file }, context) => {
     await requireUser(context);
+    await enforceRateLimit('uploadImage', context, { limit: UPLOAD_LIMIT, windowMs: UPLOAD_WINDOW_MS });
 
     const { accountId, accessKeyId, secretAccessKey, bucket, publicUrl } = requiredR2Config();
     const contentType = file.type.toLowerCase();
