@@ -34,6 +34,7 @@ type AuthContext = Pick<APIContext, 'cookies' | 'url' | 'locals'> &
   Partial<Pick<APIContext, 'redirect'>>;
 
 const SESSION_COOKIE = 'session';
+const REFRESH_COOKIE = 'session_refresh';
 
 const authBaseUrl = () => {
   const url = process.env.NEON_AUTH_URL;
@@ -97,6 +98,34 @@ function setSessionCookie(context: AuthContext, jwt: string) {
   });
 }
 
+/**
+ * The JWT cookie is deliberately short-lived (verified locally against JWKS),
+ * so the *session* can't be tied to it. This cookie holds the raw Neon Auth
+ * session cookie instead, long-lived, so the JWT can be silently re-minted
+ * via exchangeForJwt() after it expires without forcing a re-login.
+ */
+function setRefreshCookie(context: AuthContext, remoteCookiePair: string) {
+  context.cookies.set(REFRESH_COOKIE, remoteCookiePair, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 30,
+  });
+}
+
+function clearSessionCookies(context: AuthContext) {
+  context.cookies.delete(SESSION_COOKIE, { path: '/' });
+  context.cookies.delete(REFRESH_COOKIE, { path: '/' });
+}
+
+async function establishSession(context: AuthContext, remoteCookie: string): Promise<void> {
+  const remoteCookiePair = remoteCookie.split(';')[0];
+  const jwt = await exchangeForJwt(remoteCookiePair);
+  setSessionCookie(context, jwt);
+  setRefreshCookie(context, remoteCookiePair);
+}
+
 export async function signUpEmail(
   input: { name: string; email: string; password: string },
   context: AuthContext,
@@ -113,8 +142,7 @@ export async function signUpEmail(
   }
   const remoteCookie = res.headers.get('set-cookie');
   if (!remoteCookie) throw new Error('Sign-up succeeded but no session cookie was returned');
-  const jwt = await exchangeForJwt(remoteCookie.split(';')[0]);
-  setSessionCookie(context, jwt);
+  await establishSession(context, remoteCookie);
   return body.user;
 }
 
@@ -134,13 +162,12 @@ export async function signInEmail(
   }
   const remoteCookie = res.headers.get('set-cookie');
   if (!remoteCookie) throw new Error('Sign-in succeeded but no session cookie was returned');
-  const jwt = await exchangeForJwt(remoteCookie.split(';')[0]);
-  setSessionCookie(context, jwt);
+  await establishSession(context, remoteCookie);
   return body.user;
 }
 
 export function signOutUser(context: AuthContext): void {
-  context.cookies.delete(SESSION_COOKIE, { path: '/' });
+  clearSessionCookies(context);
 }
 
 export async function getSession(context: AuthContext): Promise<SessionUser | null> {
@@ -151,6 +178,28 @@ export async function getSession(context: AuthContext): Promise<SessionUser | nu
     const { payload } = await jwtVerify(jwt, getJwks());
     return userFromJwtPayload(payload);
   } catch {
+    return null;
+  }
+}
+
+/**
+ * Called by middleware when the short-lived JWT cookie is missing/expired but
+ * the long-lived refresh cookie is present. Re-exchanges it for a fresh JWT so
+ * an idle-but-still-valid session doesn't silently log the user out. A
+ * tampered/expired refresh cookie must degrade to unauthenticated, never throw.
+ */
+export async function refreshSession(context: AuthContext): Promise<SessionUser | null> {
+  const remoteCookiePair = context.cookies.get(REFRESH_COOKIE)?.value;
+  if (!remoteCookiePair) return null;
+
+  try {
+    const jwt = await exchangeForJwt(remoteCookiePair);
+    setSessionCookie(context, jwt);
+    setRefreshCookie(context, remoteCookiePair);
+    const { payload } = await jwtVerify(jwt, getJwks());
+    return userFromJwtPayload(payload);
+  } catch {
+    clearSessionCookies(context);
     return null;
   }
 }
