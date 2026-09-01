@@ -2,7 +2,7 @@ import { ActionError, defineAction } from 'astro:actions';
 import { z } from 'astro/zod';
 import { eq } from 'drizzle-orm';
 
-import { db } from '../db/client';
+import { db, dbTx } from '../db/client';
 import { comments, targetTypeValues } from '../db/schema';
 import { isAdmin, requireUser } from '../lib/auth';
 import { recomputeReputation } from '../lib/reputation-recompute';
@@ -22,30 +22,33 @@ export const postComment = defineAction({
   input: postCommentInput,
   handler: async (input, context) => {
     const user = await requireUser(context);
-    const [comment] = await db
-      .insert(comments)
-      .values({
-        authorId: user.id,
-        targetType: input.target_type,
-        targetId: input.target_id,
-        body: input.body,
-      })
-      .returning({
-        id: comments.id,
-        authorId: comments.authorId,
-        targetType: comments.targetType,
-        targetId: comments.targetId,
-        body: comments.body,
-        createdAt: comments.createdAt,
-      });
 
-    if (!comment) {
-      throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'Comment could not be created' });
-    }
+    return await dbTx.transaction(async (tx) => {
+      const [comment] = await tx
+        .insert(comments)
+        .values({
+          authorId: user.id,
+          targetType: input.target_type,
+          targetId: input.target_id,
+          body: input.body,
+        })
+        .returning({
+          id: comments.id,
+          authorId: comments.authorId,
+          targetType: comments.targetType,
+          targetId: comments.targetId,
+          body: comments.body,
+          createdAt: comments.createdAt,
+        });
 
-    await recomputeReputation(user.id);
+      if (!comment) {
+        throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'Comment could not be created' });
+      }
 
-    return comment;
+      await recomputeReputation(user.id, tx);
+
+      return comment;
+    });
   },
 });
 

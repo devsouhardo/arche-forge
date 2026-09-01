@@ -2,7 +2,7 @@ import { defineAction } from 'astro:actions';
 import { z } from 'astro/zod';
 import { sql } from 'drizzle-orm';
 
-import { db } from '../db/client';
+import { dbTx } from '../db/client';
 import { projectTags, projects, projectStatusValues, tags } from '../db/schema';
 import { requireUser } from '../lib/auth';
 import { recomputeReputation } from '../lib/reputation-recompute';
@@ -56,44 +56,48 @@ export const submitProject = defineAction({
     const projectId = crypto.randomUUID();
     const slug = createProjectSlug(input.title, projectId);
 
-    const [project] = await db
-      .insert(projects)
-      .values({
-        id: projectId,
-        ownerId: user.id,
-        title: input.title,
-        slug,
-        description: input.description,
-        category: input.category,
-        techStack: input.tech_stack,
-        externalUrl: input.external_url,
-        logoUrl: input.logo_url,
-        screenshots: input.screenshots,
-        status: input.status,
-      })
-      .returning({ id: projects.id, slug: projects.slug });
-
-    const tagNames = [...new Set(input.tags.map((tag) => tag.toLowerCase()))];
-    if (tagNames.length > 0) {
-      const projectTagsToInsert = await db
-        .insert(tags)
-        .values(tagNames.map((name) => ({ name })))
-        .onConflictDoUpdate({
-          target: tags.name,
-          set: { name: sql`excluded.name` },
+    const slugResult = await dbTx.transaction(async (tx) => {
+      const [project] = await tx
+        .insert(projects)
+        .values({
+          id: projectId,
+          ownerId: user.id,
+          title: input.title,
+          slug,
+          description: input.description,
+          category: input.category,
+          techStack: input.tech_stack,
+          externalUrl: input.external_url,
+          logoUrl: input.logo_url,
+          screenshots: input.screenshots,
+          status: input.status,
         })
-        .returning({ id: tags.id });
+        .returning({ id: projects.id, slug: projects.slug });
 
-      await db.insert(projectTags).values(
-        projectTagsToInsert.map(({ id: tagId }) => ({
-          projectId: project.id,
-          tagId,
-        })),
-      );
-    }
+      const tagNames = [...new Set(input.tags.map((tag) => tag.toLowerCase()))];
+      if (tagNames.length > 0) {
+        const projectTagsToInsert = await tx
+          .insert(tags)
+          .values(tagNames.map((name) => ({ name })))
+          .onConflictDoUpdate({
+            target: tags.name,
+            set: { name: sql`excluded.name` },
+          })
+          .returning({ id: tags.id });
 
-    await recomputeReputation(user.id);
+        await tx.insert(projectTags).values(
+          projectTagsToInsert.map(({ id: tagId }) => ({
+            projectId: project.id,
+            tagId,
+          })),
+        );
+      }
 
-    return { slug: project.slug };
+      await recomputeReputation(user.id, tx);
+
+      return project.slug;
+    });
+
+    return { slug: slugResult };
   },
 });

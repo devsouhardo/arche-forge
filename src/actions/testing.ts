@@ -2,7 +2,7 @@ import { ActionError, defineAction } from 'astro:actions';
 import { z } from 'astro/zod';
 import { eq } from 'drizzle-orm';
 
-import { db } from '../db/client';
+import { db, dbTx } from '../db/client';
 import { projects, testReports, testRequests } from '../db/schema';
 import { requireUser } from '../lib/auth';
 import { recomputeReputation } from '../lib/reputation-recompute';
@@ -125,29 +125,31 @@ export const submitTestReport = defineAction({
       });
     }
 
-    const [report] = await db
-      .insert(testReports)
-      .values({
-        testRequestId: input.test_request_id,
-        testerId: user.id,
-        summary: input.summary,
-        bugsFound: input.bugs_found,
-      })
-      .returning({
-        id: testReports.id,
-        testRequestId: testReports.testRequestId,
-        testerId: testReports.testerId,
-        summary: testReports.summary,
-        bugsFound: testReports.bugsFound,
-        createdAt: testReports.createdAt,
-      });
+    return await dbTx.transaction(async (tx) => {
+      const [report] = await tx
+        .insert(testReports)
+        .values({
+          testRequestId: input.test_request_id,
+          testerId: user.id,
+          summary: input.summary,
+          bugsFound: input.bugs_found,
+        })
+        .returning({
+          id: testReports.id,
+          testRequestId: testReports.testRequestId,
+          testerId: testReports.testerId,
+          summary: testReports.summary,
+          bugsFound: testReports.bugsFound,
+          createdAt: testReports.createdAt,
+        });
 
-    if (!report) {
-      throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'Test report could not be created' });
-    }
+      if (!report) {
+        throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'Test report could not be created' });
+      }
 
-    await recomputeReputation(user.id);
+      await recomputeReputation(user.id, tx);
 
-    return report;
+      return report;
+    });
   },
 });
