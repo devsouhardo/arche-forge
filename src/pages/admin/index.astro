@@ -7,11 +7,11 @@
  * unauthenticated visitors are sent to sign-in. Mutations live in the
  * AdminModerationQueue island and call the admin-gated Astro Actions.
  */
-import { and, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, sql } from 'drizzle-orm';
 
 import AdminModerationQueue from '../../components/islands/AdminModerationQueue';
 import type { AdminReport, ProjectStatus } from '../../components/islands/AdminModerationQueue';
-import { comments, projects, reports } from '../../db/schema';
+import { comments, likes, projects, reports, testReports } from '../../db/schema';
 import { db } from '../../db/client';
 import { isAdmin } from '../../lib/auth';
 import Layout from '../../layouts/Layout.astro';
@@ -28,6 +28,65 @@ if (!isAdmin(user)) {
 
 let reportRows: AdminReport[] = [];
 let queryError = false;
+
+interface PlatformStats {
+  totalProjects: number;
+  totalViews: number;
+  totalClicks: number;
+  totalLikes: number;
+  totalComments: number;
+  totalTestReports: number;
+  totalReports: number;
+  resolvedReports: number;
+  openReports: number;
+}
+
+let platformStats: PlatformStats = {
+  totalProjects: 0,
+  totalViews: 0,
+  totalClicks: 0,
+  totalLikes: 0,
+  totalComments: 0,
+  totalTestReports: 0,
+  totalReports: 0,
+  resolvedReports: 0,
+  openReports: 0,
+};
+let statsError = false;
+
+try {
+  const [projectAgg, likeAgg, commentAgg, testReportAgg, reportAgg, resolvedReportAgg, openReportAgg] =
+    await Promise.all([
+      db
+        .select({
+          count: count(),
+          views: sql<number>`coalesce(sum(${projects.viewCount}), 0)::int`,
+          clicks: sql<number>`coalesce(sum(${projects.clickCount}), 0)::int`,
+        })
+        .from(projects),
+      db.select({ count: count() }).from(likes),
+      db.select({ count: count() }).from(comments),
+      db.select({ count: count() }).from(testReports),
+      db.select({ count: count() }).from(reports),
+      db.select({ count: count() }).from(reports).where(eq(reports.status, 'resolved')),
+      db.select({ count: count() }).from(reports).where(eq(reports.status, 'open')),
+    ]);
+
+  platformStats = {
+    totalProjects: Number(projectAgg[0]?.count ?? 0),
+    totalViews: Number(projectAgg[0]?.views ?? 0),
+    totalClicks: Number(projectAgg[0]?.clicks ?? 0),
+    totalLikes: Number(likeAgg[0]?.count ?? 0),
+    totalComments: Number(commentAgg[0]?.count ?? 0),
+    totalTestReports: Number(testReportAgg[0]?.count ?? 0),
+    totalReports: Number(reportAgg[0]?.count ?? 0),
+    resolvedReports: Number(resolvedReportAgg[0]?.count ?? 0),
+    openReports: Number(openReportAgg[0]?.count ?? 0),
+  };
+} catch (error) {
+  console.error('[admin/index] platform stats query failed', error);
+  statsError = true;
+}
 
 try {
   const rows = await db
@@ -110,6 +169,63 @@ try {
       </p>
     </header>
 
+    <section class="platform-stats" aria-labelledby="platform-stats-heading">
+      <div class="platform-stats-header">
+        <div>
+          <h2 id="platform-stats-heading">PLATFORM STATS</h2>
+          <p>Live totals across the forge.</p>
+        </div>
+        <span class="platform-stats-mark" aria-hidden="true">&plus;</span>
+      </div>
+
+      {
+        statsError ? (
+          <p class="stats-error" role="alert">
+            Platform stats are temporarily unavailable. Refresh the page and try again.
+          </p>
+        ) : (
+          <dl class="platform-stats-grid">
+            <div class="platform-stat">
+              <dt>PROJECTS</dt>
+              <dd>{platformStats.totalProjects}</dd>
+            </div>
+            <div class="platform-stat">
+              <dt>VIEWS</dt>
+              <dd>{platformStats.totalViews}</dd>
+            </div>
+            <div class="platform-stat">
+              <dt>CLICKS</dt>
+              <dd>{platformStats.totalClicks}</dd>
+            </div>
+            <div class="platform-stat">
+              <dt>LIKES</dt>
+              <dd>{platformStats.totalLikes}</dd>
+            </div>
+            <div class="platform-stat">
+              <dt>COMMENTS</dt>
+              <dd>{platformStats.totalComments}</dd>
+            </div>
+            <div class="platform-stat">
+              <dt>TEST REPORTS</dt>
+              <dd>{platformStats.totalTestReports}</dd>
+            </div>
+            <div class="platform-stat">
+              <dt>ALL REPORTS</dt>
+              <dd>{platformStats.totalReports}</dd>
+            </div>
+            <div class="platform-stat platform-stat-accent">
+              <dt>RESOLVED REPORTS</dt>
+              <dd>{platformStats.resolvedReports}</dd>
+            </div>
+            <div class="platform-stat">
+              <dt>OPEN REPORTS</dt>
+              <dd>{platformStats.openReports}</dd>
+            </div>
+          </dl>
+        )
+      }
+    </section>
+
     {
       queryError && (
         <p class="query-error" role="alert">
@@ -165,9 +281,101 @@ try {
     font-size: 12px;
   }
 
+  .platform-stats {
+    max-width: 1180px;
+    margin: 0 auto 48px;
+    padding: 24px 32px 28px;
+    background: var(--surface);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+  }
+
+  .platform-stats-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    padding-bottom: 18px;
+    border-bottom: 1px dotted var(--surface-border);
+  }
+
+  .platform-stats-header h2 {
+    margin: 0;
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+  }
+
+  .platform-stats-header p {
+    margin: 10px 0 0;
+    color: var(--text-secondary);
+    font-family: var(--font-body);
+    font-size: 12px;
+  }
+
+  .platform-stats-mark {
+    color: var(--accent);
+    font-family: var(--font-body);
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .platform-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px 16px;
+    margin: 0;
+    padding: 24px 0 0;
+  }
+
+  .platform-stat {
+    min-width: 0;
+    padding-top: 14px;
+    border-top: 1px dotted var(--surface-border);
+  }
+
+  .platform-stat dt {
+    color: var(--text-secondary);
+    font-family: var(--font-body);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    line-height: 1.4;
+    text-transform: uppercase;
+  }
+
+  .platform-stat dd {
+    margin: 8px 0 0;
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 20px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .platform-stat-accent dd {
+    color: var(--accent);
+  }
+
+  .stats-error {
+    margin: 20px 0 0;
+    color: var(--accent);
+    font-family: var(--font-body);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
   @media (max-width: 700px) {
     .admin-page { padding-top: 36px; }
     .admin-header { margin-bottom: 36px; padding: 0 20px; }
     .admin-header h1 { font-size: 17px; }
+    .platform-stats {
+      margin-bottom: 36px;
+      padding: 20px;
+    }
+    .platform-stats-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 </style>
