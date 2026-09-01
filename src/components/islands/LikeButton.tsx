@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { actions } from 'astro:actions';
+import { useState } from 'react';
 
 /**
  * LikeButton island (issue #18).
@@ -105,6 +105,7 @@ export default function LikeButton({
             fill={liked ? 'currentColor' : 'none'}
             stroke="currentColor"
             strokeWidth={1.5}
+            aria-hidden="true"
           >
             <path
               d="M12 2l2.9 6.5 7.1.6-5.4 4.7 1.6 7-6.2-3.8-6.2 3.8 1.6-7-5.4-4.7 7.1-.6z"
@@ -116,8 +117,7 @@ export default function LikeButton({
       </button>
       {message && (
         <span className="lb-message" role="status">
-          {message}{' '}
-          {!signedIn && <a href="/sign-in">Sign in</a>}
+          {message} {!signedIn && <a href="/sign-in">Sign in</a>}
         </span>
       )}
 
