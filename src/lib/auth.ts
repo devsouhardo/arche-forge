@@ -6,6 +6,8 @@ import type { APIContext } from 'astro';
 
 import { db } from '../db/client';
 import { profiles } from '../db/schema';
+import { isUniqueViolation } from './dbErrors';
+import { slugify } from './slugify';
 
 export interface SessionUser {
   id: string;
@@ -129,17 +131,37 @@ async function establishSession(context: AuthContext, remoteCookie: string): Pro
   setRefreshCookie(context, remoteCookiePair);
 }
 
+const MAX_USERNAME_ATTEMPTS = 20;
+
+/** Readable default username derived from the sign-up name, e.g. "Ada Lovelace" -> "ada-lovelace". */
+function defaultUsernameBase(name: string): string {
+  const base = slugify(name).slice(0, 28);
+  return base.length >= 3 ? base : `user-${crypto.randomUUID().slice(0, 8)}`;
+}
+
 /**
  * Creates the profiles row for a user if it doesn't exist yet. Called once at
  * sign-up, and again at sign-in as a backstop for accounts created before this
  * existed — onConflictDoNothing keeps the backstop a no-op for everyone else,
  * so it stays safe to call on every sign-in without a read-before-write.
+ *
+ * The username is a readable default derived from the sign-up name, with a
+ * numeric suffix appended on collision — retrying the insert itself (rather
+ * than a SELECT-then-INSERT) makes the uniqueness check race-safe.
  */
 async function ensureProfile(user: SessionUser): Promise<void> {
-  await db
-    .insert(profiles)
-    .values({ userId: user.id, username: user.id })
-    .onConflictDoNothing({ target: profiles.userId });
+  const base = defaultUsernameBase(user.name);
+
+  for (let attempt = 0; attempt < MAX_USERNAME_ATTEMPTS; attempt += 1) {
+    const username = attempt === 0 ? base : `${base}-${attempt + 1}`;
+    try {
+      await db.insert(profiles).values({ userId: user.id, username }).onConflictDoNothing({ target: profiles.userId });
+      return;
+    } catch (error) {
+      if (isUniqueViolation(error) && attempt < MAX_USERNAME_ATTEMPTS - 1) continue;
+      throw error;
+    }
+  }
 }
 
 export async function signUpEmail(
