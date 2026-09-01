@@ -12,11 +12,11 @@
  * data, never Drizzle rows, so any page can build the props however it queries.
  */
 import BookmarkButton from './islands/BookmarkButton.tsx';
-import { projectStatusValues } from '../db/schema';
+import { STATUS_LABELS, statusBadgeStyle, type ProjectStatus } from '../lib/projectStatus';
 import Tag from './ui/Tag.astro';
 import StatBadge from './ui/StatBadge.astro';
 
-export type ProjectStatus = (typeof projectStatusValues)[number];
+export type { ProjectStatus };
 
 interface Props {
   /** Project uuid — used as the bookmark target. */
@@ -69,13 +69,6 @@ const {
   class: className,
 } = Astro.props;
 
-const STATUS_LABELS: Record<ProjectStatus, string> = {
-  released: 'Released',
-  beta: 'Beta',
-  wip: 'WIP',
-  seeking_testers: 'Seeking Testers',
-};
-
 // Deterministic icon-tile color per project (design.md: per-project accent
 // chips outside the core palette). Pure function of the slug so it is stable.
 const CHIP_COLORS = ['#1a1035', '#2b2018', '#0f2a24', '#241a2e', '#12233a', '#2e1a1a'];
@@ -110,7 +103,9 @@ const iconStyle = 'width:100%;height:100%;';
 
     <div class="project-card-tags">
       <Tag>{category}</Tag>
-      <Tag class="project-card-status">{STATUS_LABELS[status]}</Tag>
+      <span class="project-card-status" data-status={status} style={statusBadgeStyle(status)}>
+        {STATUS_LABELS[status]}
+      </span>
       {extraPills.map((pill) => <Tag>{pill}</Tag>)}
     </div>
 
@@ -246,9 +241,29 @@ const iconStyle = 'width:100%;height:100%;';
     margin-top: 14px;
   }
 
+  /*
+   * Status badge. Colour comes from the `--badge-*` custom properties set
+   * inline by `statusBadgeStyle(status)` (src/lib/projectStatus.ts) so the
+   * mapping is shared with the project detail page and no literals live here.
+   * Metrics mirror `ui/Tag.astro` so the pill row stays visually uniform.
+   */
   .project-card-status {
-    /* Status is meaningful text; keep it at full opacity for readable contrast. */
-    opacity: 1;
+    display: inline-flex;
+    align-items: center;
+    border: 1px var(--badge-border-style, solid) var(--badge-border, var(--accent));
+    border-radius: var(--radius-sm);
+    background-color: var(--badge-bg, transparent);
+    color: var(--badge-fg, var(--accent));
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    line-height: 1.4;
+    white-space: nowrap;
+    /* Status is meaningful text; the badge's explicit --badge-fg colour already
+       reads at full opacity, so no opacity override is needed here. */
   }
 
   .project-card-divider {
