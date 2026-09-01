@@ -109,3 +109,12 @@ auto-close on merge (PR body had literal `\n` instead of real newlines, breaking
 `Closes #N` parsing) — closed manually. All five PRs merged, worktrees cleaned up, final
 build verified clean on merged main.
 Refs: [milestone-sweep](domains/milestone-sweep/README.md) (updated), PR #68, #67, #70, #69, #71.
+
+## 2026-09-01 · Creator profile + WIP update form landed, Vercel deploy access broken repo-wide · #ops
+What: Dispatched #21 (creator profile page) and #25 (WipUpdateForm island) to a codex worker
+via orchestration; both merged (PR #72, #73) after independent diff review against acceptance
+criteria. Discovered Vercel deploys are blocked repo-wide since commit c934f6a (GitHub author
+"nasifsafwan" lacks Vercel team access) — not a code defect, confirmed by identical failures on
+both PRs plus a clean local `npm run build`. Needs the user to accept a Vercel team invite;
+user chose to merge both PRs despite the red check given the proven root cause.
+Refs: [milestone-sweep](domains/milestone-sweep/README.md) (updated), PR #72, #73.

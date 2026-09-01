@@ -25,14 +25,34 @@ has zero open issues.
 
 ## Current focus
 M0 fully closed (6/6). M5 (Reputation & Admin) fully closed (4/4: #28→#31, #32→#33→#34 chain
-complete). M1 has 10 issues merged; M2/M3 frontend pages (#20, #23) also landed this run.
-Cross-milestone unblocked backend/frontend issues keep landing out of milestone order on user
-request — worth periodically re-scanning *all* open issues (not just the current milestone)
-for anything unblocked.
+complete). M1 has 10 issues merged; M2/M3 frontend pages (#20, #21, #23, #25) also landed this
+run. Cross-milestone unblocked backend/frontend issues keep landing out of milestone order on
+user request — worth periodically re-scanning *all* open issues (not just the current
+milestone) for anything unblocked. New this run: user's GitHub commits are now blocked from
+triggering real Vercel deploys repo-wide (missing team access) — see Backlog; unresolved,
+needs the user to accept an invite link.
 
 ## Backlog
 - [ ] Continue sweeping M1's remaining open issues (or re-scan across all milestones for
   unblocked issues, per this run's finding).
+- [ ] **Vercel deploys are blocked repo-wide** as of commit c934f6a (2026-09-01 10:01 UTC):
+  GitHub status reads "Git author nasifsafwan must have access to the project on Vercel to
+  create deployments," with a direct invite-acceptance link
+  (`vercel.com/teams/invite?...&teamId=team_7AnAo3MDNpzB7q7MOENqq4B8&teamName=sou-hardo`).
+  This is a Vercel team-access issue, not a code defect — confirmed by two independent PRs
+  (#72, #73) both failing identically while local `npm run build` passed clean on merged main.
+  Only the user (or someone with sou-hardo Vercel team-owner rights) can fix it by accepting
+  the invite. Until then, every sweep this loop runs will show a red Vercel check on every PR —
+  don't treat that as a code-quality signal; verify via local build + diff review instead, and
+  ask the user before merging on a red check (this run: user chose to merge anyway).
+- [ ] Codex CLI can block `worker-start` with `agent_readiness` failure +
+  `Agent startup blocked: codex-update-prompt` when a new codex version is available — Orca
+  refuses to script past this exact prompt (its default option runs `brew upgrade --cask
+  codex`, a real system change) via `terminal send`, returning `agent_prompt_blocked`. Requires
+  a human to dismiss it (Skip) or accept the upgrade in the Orca terminal UI directly; once
+  resolved, retry with `worker-start --retry-of <failed_dispatch_id>` (creates a fresh
+  terminal/dispatch, doesn't inherit the stale one). Close the leftover bare-shell terminal
+  the failed attempt created.
 - [ ] Recurring pain point: every M1 backend issue registers its action in
   `src/actions/index.ts`. Confirmed a real conflict twice (#45/#46, #47/#48, always trivial
   "keep both") — but a 4-way sweep (#19/#22/#26/#30) showed it's not guaranteed: 3 of the 4
@@ -210,3 +230,24 @@ before/after scores (homepage 89/96/96/90 → 99/100/96/100, detail 87/95/96/100
 `gh pr create` body had literal `\n` text instead of real newlines, breaking GitHub's `Closes
 #N` keyword parsing — closed #37 manually. All five issues closed, final `npm run build` on
 merged main verified clean.
+2026-09-01 | swept two more cross-milestone unblocked issues at explicit user request (#21
+creator profile page, #25 WipUpdateForm island — both M2/M3, deps already closed), via the
+`new-loop` skill's own reuse rule (recognized these as milestone-sweep work rather than
+scaffolding a duplicate domain). One codex worker, shared worktree, sequential. First
+`worker-start` failed at `agent_readiness` with a new failure mode: codex had a pending CLI
+update prompt (`v0.151.0 -> v0.152.0`) that Orca refuses to script past (`agent_prompt_blocked`)
+since its default option runs `brew upgrade --cask codex`; user manually accepted the update in
+the Orca terminal, then `worker-start --retry-of <failed_dispatch>` succeeded on a fresh
+terminal. #21 landed PR #72 in ~11 min; reused the terminal for #25 (PR #73, ~7 min), both with
+real Verify Evidence (Astro diagnostics 0 errors, `npm run build` complete) and no literal-`\n`
+PR-body bug this time. Independently re-verified both diffs against their issues' acceptance
+criteria before merging (not just trusting worker self-reports) — both correct: owner/visitor
+gating verified in the actual rendered logic, prop shapes matched existing components, ID
+comparisons matched the codebase's established `.toLowerCase()` convention. Both PRs' Vercel
+checks failed identically ("Deployment was blocked"); root-caused via `gh api
+.../commits/main/status` (not just the PR check) to a repo-wide Vercel team-access problem
+dated before this run even started (commit c934f6a, 10:01 UTC) — GitHub's own Vercel status
+supplied a direct invite-acceptance link. Confirmed via local `npm run build` on merged main
+that the code itself was clean, then asked the user how to proceed given the loop's usual
+"don't merge on a red Vercel check" bar didn't fit a proven non-code failure; user chose to
+merge both now. PR #72, #73 merged (squash + delete-branch), #21 and #25 auto-closed.
