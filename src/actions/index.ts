@@ -7,6 +7,7 @@ import { deleteComment, postComment } from './comment';
 import { followUser, toggleFollow, unfollowUser } from './follow';
 import { toggleLike } from './like';
 import { submitProject } from './project';
+import { reportContent } from './report';
 import { closeTestRequest, requestTesting, submitTestReport } from './testing';
 import { uploadImage } from './upload';
 import { postWipUpdate } from './wip';
@@ -20,6 +21,7 @@ export const server = {
   unfollowUser,
   toggleFollow,
   submitProject,
+  reportContent,
   requestTesting,
   closeTestRequest,
   submitTestReport,
