@@ -249,8 +249,14 @@ const jsonLd = serializeJsonLd({
         <section class="detail-section">
           <h2>SCREENSHOTS</h2>
           <div class="screenshot-grid">
-            {screenshots.map((src) => (
-              <img class="screenshot" src={src} alt={`${project.title} screenshot`} loading="lazy" />
+            {screenshots.map((src, index) => (
+              <img
+                class="screenshot"
+                src={src}
+                alt={`${project.title} screenshot ${index + 1}`}
+                loading="lazy"
+                decoding="async"
+              />
             ))}
           </div>
         </section>

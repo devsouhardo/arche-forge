@@ -15,18 +15,20 @@ dependency lines, and the `blocked` label maintained by
 
 Loop shape per sweep: list open issues in the milestone → filter to those without `blocked` →
 dispatch each to an Orca-orchestrated subagent (one per issue, worked sequentially in one
-worktree unless told otherwise) with the issue body as the task spec → wait for `worker_done` →
-verify the PR via `gh pr view` → squash-merge + delete branch → confirm the issue auto-closed →
-re-list open issues (the unblock-issues workflow fires on `issues: closed` and clears `blocked`
-off newly-unblocked issues) → repeat until the milestone has zero open issues.
+worktree unless told otherwise, or in parallel via separate top-level worktrees when the issues
+touch disjoint files and the user asks for parallelism) with the issue body as the task spec →
+wait for `worker_done` → verify the PR via `gh pr view` (and a real trial merge —
+`git merge-tree` — when two in-flight PRs touch the same file) → squash-merge + delete branch →
+confirm the issue auto-closed → re-list open issues (the unblock-issues workflow fires on
+`issues: closed` and clears `blocked` off newly-unblocked issues) → repeat until the milestone
+has zero open issues.
 
 ## Current focus
-M0 is fully closed (6/6). M1 has 10 issues merged; remaining M1/M2/M3 issues are mostly
-frontend pages blocked on earlier frontend work. M5 (Reputation & Admin) is now 3/4 closed
-(#28-dependent #31, #32-dependent #33 both landed) — only #34 (admin dashboard page, depends
-on #33) remains. Cross-milestone unblocked backend issues keep landing out of milestone order
-on user request — worth periodically re-scanning *all* open issues (not just the current
-milestone) for anything unblocked.
+M0 fully closed (6/6). M5 (Reputation & Admin) fully closed (4/4: #28→#31, #32→#33→#34 chain
+complete). M1 has 10 issues merged; M2/M3 frontend pages (#20, #23) also landed this run.
+Cross-milestone unblocked backend/frontend issues keep landing out of milestone order on user
+request — worth periodically re-scanning *all* open issues (not just the current milestone)
+for anything unblocked.
 
 ## Backlog
 - [ ] Continue sweeping M1's remaining open issues (or re-scan across all milestones for
@@ -55,6 +57,25 @@ milestone) for anything unblocked.
 - [ ] Every delivery returned by `check`/`check --wait`/`check --ack` needs its own explicit
   `--ack`, even one that arrives attached to a *different* call's response (e.g. riding in on
   an `--ack <prior_id>` call) — otherwise it replays on the next wait.
+- [ ] True parallel dispatch needs one top-level worktree per worker (`orca worktree create
+  --no-parent --agent codex --setup run`), not N terminals sharing one worktree — concurrent
+  agents can't safely `git checkout -b`/commit in the same working directory. Attach the task
+  with `worker-start --task <id> --worktree <exact full id> --terminal <handle>` (both flags
+  required together; `--terminal` alone errors `terminal_worktree_mismatch`). `gh pr merge
+  --delete-branch` will fail the *local* branch delete while the worktree still holds it
+  checked out (remote deletes fine) — clean up with `orca worktree rm --worktree path:<path>`
+  after the PR merges, then `git push origin --delete <branch>` if it didn't already go.
+- [ ] The "checkout main && pull" instruction baked into task specs is for the shared-worktree
+  sequential pattern only — it's actively wrong for a fresh isolated worktree (main is already
+  checked out in the primary worktree, so the command errors there). Either omit that line from
+  specs when pre-creating per-task worktrees, or send a correcting `orchestration send` right
+  after dispatch; the worker recovered fine on its own both times this came up, but it's a
+  wasted round-trip.
+- [ ] A worker's `gh pr create --body "...\n..."` can literally embed backslash-n instead of a
+  real newline if the body isn't passed through proper shell quoting/heredoc — this can silently
+  break GitHub's `Closes #N` auto-link (PR #71 merged but #37 didn't auto-close; had to close it
+  manually). Spot-check `gh pr view <n> --json body` for literal `\n` text before trusting
+  auto-close, especially on PRs opened by a worker's own `gh` invocation rather than a template.
 
 ## Evidence & analysis
 (none yet — first real run's findings are below in the Timeline; promote to a `doc` if a
@@ -162,3 +183,30 @@ explicit ack, even one that rode in on another command's response. Both PRs had 
 Evidence (Neon smoke checks: reputation scores before/after, non-admin FORBIDDEN rejections)
 with green checks, no merge conflicts (sequential fast-forwards). Branches deleted, issues
 closed. PR #65, #66 (both merged).
+2026-09-01 | first genuinely parallel sweep, at explicit user request: #15 (sitemap), #20
+(bookmark/follow islands), #23 (wip/[slug] page), #34 (admin dashboard) all unblocked and
+file-disjoint enough to run concurrently, so each got its own fresh top-level worktree
+(`worktree create --no-parent --agent codex --setup run`) instead of the usual shared-worktree
+sequential pattern — sharing one worktree across simultaneous git checkouts/commits isn't
+safe. Attaching a task to a pre-created worktree's terminal needs `worker-start --task <id>
+--worktree <exact-full-id> --terminal <handle>` together; `--terminal` alone 400s with
+`terminal_worktree_mismatch`. The baked-in "checkout main && pull" spec line is wrong for a
+fresh isolated worktree (main's already checked out in the primary worktree) — sent a
+same-message correction to all four dispatches right after starting them; #34's worker hit
+the error before the correction landed and escalated, confirmed and told to proceed on its
+already-correct branch. #34's worker also hit a real scope question (no `unpublished` status
+in the schema for the issue's "Unpublish" action) — resolved by mapping Unpublish to the
+existing `wip` status rather than extending the schema, matching #32's precedent of staying
+inside an already-merged action's contract. #20 and #23 both touched
+`src/pages/projects/[slug].astro`; ran a real `git merge-tree` trial (not just trusting
+GitHub's `mergeable` flag) before merging #20 second and it came back clean. All four PRs
+(#68, #67, #70, #69) merged squash+delete-branch; local branch deletion failed each time
+because the dedicated worktree still held the branch checked out (remote delete succeeded
+regardless) — cleaned up after each merge with `orca worktree rm`. Ran #37 (Lighthouse/SEO
+audit) sequentially afterward, in the shared main worktree, deliberately *not* parallel with
+the other four since it audits the live homepage/detail pages they modify — real Lighthouse
+before/after scores (homepage 89/96/96/90 → 99/100/96/100, detail 87/95/96/100 →
+99/100/96/100, CLS 0.21-0.22 → 0). PR #71 merged clean, but issue #37 didn't auto-close: its
+`gh pr create` body had literal `\n` text instead of real newlines, breaking GitHub's `Closes
+#N` keyword parsing — closed #37 manually. All five issues closed, final `npm run build` on
+merged main verified clean.

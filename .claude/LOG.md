@@ -97,3 +97,15 @@ needed — a milder variant than the earlier app-restart PTY-duplication case. B
 real Verify Evidence (Neon before/after reputation scores, FORBIDDEN rejections for
 non-admins) with green checks; no merge conflicts.
 Refs: [milestone-sweep](domains/milestone-sweep/README.md) (updated), PR #65, #66.
+
+## 2026-09-01 · parallel sweep: #15, #20, #23, #34, #37 · #ops
+What: First genuinely parallel sweep, at user request. Ran #15/#20/#23/#34 concurrently in
+four separate top-level worktrees (file-disjoint enough to be safe), then #37 (Lighthouse/SEO
+audit) sequentially afterward since it audits the pages the other four modified. #20 and #23
+both touched `projects/[slug].astro`; verified with a real `git merge-tree` trial before
+merging rather than trusting GitHub's `mergeable` flag. Real Lighthouse before/after scores
+for #37 (homepage 89→99 perf/90→100 SEO, detail 87→99 perf, CLS →0). Issue #37 didn't
+auto-close on merge (PR body had literal `\n` instead of real newlines, breaking GitHub's
+`Closes #N` parsing) — closed manually. All five PRs merged, worktrees cleaned up, final
+build verified clean on merged main.
+Refs: [milestone-sweep](domains/milestone-sweep/README.md) (updated), PR #68, #67, #70, #69, #71.
