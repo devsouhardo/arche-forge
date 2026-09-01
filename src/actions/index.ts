@@ -6,6 +6,7 @@ import { deleteComment, postComment } from './comment';
 import { toggleLike } from './like';
 import { submitProject } from './project';
 import { uploadImage } from './upload';
+import { postWipUpdate } from './wip';
 
 export const server = {
   postComment,
@@ -13,6 +14,7 @@ export const server = {
   toggleLike,
   submitProject,
   uploadImage,
+  postWipUpdate,
 
   signUp: defineAction({
     accept: 'form',
