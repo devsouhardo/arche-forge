@@ -11,6 +11,7 @@ import Tag from '../../components/ui/Tag.astro';
 import { db } from '../../db/client';
 import { comments, likes, profiles, projects } from '../../db/schema';
 import Layout from '../../layouts/Layout.astro';
+import { STATUS_LABELS, statusBadgeStyle } from '../../lib/projectStatus';
 
 // Server-rendered: the DB read and the view-count write must happen per request.
 export const prerender = false;
@@ -108,13 +109,6 @@ if (!project) {
   return Astro.rewrite('/404');
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  released: 'RELEASED',
-  beta: 'BETA',
-  wip: 'WIP',
-  seeking_testers: 'SEEKING TESTERS',
-};
-
 const screenshots: string[] = Array.isArray(project.screenshots)
   ? (project.screenshots as unknown[]).filter((s): s is string => typeof s === 'string')
   : [];
@@ -194,8 +188,20 @@ const jsonLd = serializeJsonLd({
       <div class="header-text">
         <h1>{project.title}</h1>
         <div class="meta-row">
-          <span class="status-badge" data-status={project.status}>{statusLabel}</span>
+          <span class="status-badge" data-status={project.status} style={statusBadgeStyle(project.status)}>
+            {statusLabel}
+          </span>
           <Tag>{project.category}</Tag>
+          {
+            project.status === 'wip' && (
+              <a class="wip-feedback-link" href={`/wip/${project.slug}`}>
+                Give feedback
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M6 3l5 5-5 5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </a>
+            )
+          }
         </div>
       </div>
     </header>
@@ -332,12 +338,19 @@ const jsonLd = serializeJsonLd({
     margin-top: 14px;
   }
 
+  /*
+   * Status badge. Per-status colour comes from the `--badge-*` custom
+   * properties set inline by `statusBadgeStyle(project.status)`
+   * (src/lib/projectStatus.ts) — the same mapping the ProjectCard tile uses,
+   * so the two surfaces stay consistent and no colour literals live here.
+   */
   .status-badge {
     display: inline-flex;
     align-items: center;
-    border: 1px solid var(--text-secondary);
+    border: 1px var(--badge-border-style, solid) var(--badge-border, var(--text-secondary));
     border-radius: var(--radius-sm);
-    color: var(--text-secondary);
+    background-color: var(--badge-bg, transparent);
+    color: var(--badge-fg, var(--text-secondary));
     font-family: var(--font-body);
     font-size: 11px;
     font-weight: 500;
@@ -345,21 +358,35 @@ const jsonLd = serializeJsonLd({
     text-transform: uppercase;
     padding: 3px 8px;
     line-height: 1.4;
+    white-space: nowrap;
   }
 
-  .status-badge[data-status='released'] {
-    border-color: #4a9d5b;
-    color: #6fce82;
+  /*
+   * WIP call to action: link to the project's feedback thread. Rendered only
+   * for `status === 'wip'`. Route `/wip/<slug>` is issue #23 and does not
+   * exist yet, so this 404s until that lands.
+   */
+  .wip-feedback-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    background-color: var(--accent);
+    color: var(--text-on-accent);
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    padding: 3px 10px;
+    line-height: 1.4;
   }
 
-  .status-badge[data-status='beta'] {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-
-  .status-badge[data-status='seeking_testers'] {
-    border-color: #c9a13b;
-    color: #e0be5c;
+  .wip-feedback-link:hover {
+    background-color: var(--accent-hover);
+    border-color: var(--accent-hover);
   }
 
   .description {
