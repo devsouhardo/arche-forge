@@ -1,0 +1,242 @@
+---
+/**
+ * /category/[category] — a dedicated, crawlable landing page listing every
+ * project in one category (GitHub issue #12).
+ *
+ * The `[category]` route param is a URL *slug* (`web-app`), while
+ * `projects.category` stores the category *label* verbatim (`Web App`). We
+ * resolve slug -> label via `src/lib/categories.ts` and query on the label. An
+ * unknown / unmapped slug is a real 404 via `Astro.rewrite('/404')`, matching
+ * `src/pages/projects/[slug].astro` — never an empty list.
+ *
+ * Query style, the try/catch no-DB fallback, and layout all follow the house
+ * reference `src/pages/projects/index.astro`.
+ */
+import { count, desc, eq, inArray, sql } from 'drizzle-orm';
+
+import ProjectCard from '../../components/ProjectCard.astro';
+import { db } from '../../db/client';
+import { comments, likes, projectStatusValues, projectTags, projects, tags } from '../../db/schema';
+import { categoryFromSlug, slugify } from '../../lib/categories';
+import Layout from '../../layouts/Layout.astro';
+
+// Data-driven and filtered per-request; also belt-and-braces against a future
+// static flip (the project is already `output: 'server'`).
+export const prerender = false;
+
+const { category: categoryParam } = Astro.params;
+
+// slug -> canonical label. Unknown slug => real 404, same as a missing project.
+const label = categoryParam ? categoryFromSlug(categoryParam) : undefined;
+if (!label) {
+  return Astro.rewrite('/404');
+}
+
+const canonicalSlug = slugify(label);
+
+// --- Query (mirrors src/pages/projects/index.astro) -------------------------
+// `loadError` lets the page degrade to an empty state when there is no live
+// database (local dev / CI) instead of throwing a 500.
+let total = 0;
+let results: Array<{
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  category: string;
+  status: (typeof projectStatusValues)[number];
+  techStack: string[];
+  logoUrl: string | null;
+  externalUrl: string | null;
+  likeCount: number;
+  commentCount: number;
+  tags: string[];
+}> = [];
+let loadError = false;
+
+try {
+  const [{ value: countValue }] = await db
+    .select({ value: count() })
+    .from(projects)
+    .where(eq(projects.category, label));
+  total = Number(countValue ?? 0);
+
+  const rows = await db
+    .select({
+      id: projects.id,
+      slug: projects.slug,
+      title: projects.title,
+      description: projects.description,
+      category: projects.category,
+      status: projects.status,
+      techStack: projects.techStack,
+      logoUrl: projects.logoUrl,
+      externalUrl: projects.externalUrl,
+      likeCount: sql<number>`(
+        select count(*)::int from ${likes}
+        where ${likes.targetType} = 'project' and ${likes.targetId} = ${projects.id}
+      )`,
+      commentCount: sql<number>`(
+        select count(*)::int from ${comments}
+        where ${comments.targetType} = 'project' and ${comments.targetId} = ${projects.id}
+      )`,
+    })
+    .from(projects)
+    .where(eq(projects.category, label))
+    .orderBy(desc(projects.createdAt));
+
+  // Tag names for just this page's projects, joined through `project_tags`.
+  // Kept as a separate query so the COUNT above is not inflated by the join.
+  const tagsByProject = new Map<string, string[]>();
+  const pageIds = rows.map((row) => row.id);
+  if (pageIds.length > 0) {
+    const tagRows = await db
+      .select({ projectId: projectTags.projectId, name: tags.name })
+      .from(projectTags)
+      .innerJoin(tags, eq(tags.id, projectTags.tagId))
+      .where(inArray(projectTags.projectId, pageIds));
+    for (const row of tagRows) {
+      const list = tagsByProject.get(row.projectId) ?? [];
+      list.push(row.name);
+      tagsByProject.set(row.projectId, list);
+    }
+  }
+
+  results = rows.map((row) => ({
+    ...row,
+    likeCount: Number(row.likeCount ?? 0),
+    commentCount: Number(row.commentCount ?? 0),
+    tags: tagsByProject.get(row.id) ?? [],
+  }));
+} catch (error) {
+  console.error('[category/[category]] query failed', error);
+  loadError = true;
+}
+
+// --- SEO -------------------------------------------------------------------
+const canonicalUrl = new URL(`/category/${canonicalSlug}`, Astro.url.origin).href;
+const pageTitle = `${label} Projects · Arche Forge`;
+const metaDescription =
+  `Discover ${label} projects on Arche Forge — a crawlable feed of ${label} ` +
+  `tools and apps built and shared by the developer community.`;
+---
+
+<Layout title={pageTitle} activeLink="EXPLORE">
+  <Fragment slot="head">
+    <meta name="description" content={metaDescription} />
+    <meta name="robots" content="index,follow" />
+    <link rel="canonical" href={canonicalUrl} />
+
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={metaDescription} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonicalUrl} />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={metaDescription} />
+  </Fragment>
+
+  <div class="page">
+    <header class="page-head">
+      <p class="crumb"><a href="/projects">&larr; ALL PROJECTS</a></p>
+      <h1 class="page-title">{label}</h1>
+      {
+        !loadError && (
+          <p class="page-sub">
+            {total} project{total === 1 ? '' : 's'} in this category
+          </p>
+        )
+      }
+    </header>
+
+    {
+      loadError ? (
+        <p class="notice">Could not load projects right now. Try again shortly.</p>
+      ) : results.length === 0 ? (
+        <p class="notice">
+          No {label} projects yet. <a href="/submit">Submit one</a>.
+        </p>
+      ) : (
+        <div class="grid">
+          {results.map((project) => (
+            <ProjectCard
+              slug={project.slug}
+              title={project.title}
+              description={project.description}
+              category={project.category}
+              status={project.status}
+              techStack={project.techStack}
+              tags={project.tags}
+              logoUrl={project.logoUrl}
+              externalUrl={project.externalUrl}
+              likeCount={project.likeCount}
+              commentCount={project.commentCount}
+            />
+          ))}
+        </div>
+      )
+    }
+  </div>
+</Layout>
+
+<style>
+  .page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 64px 32px 96px;
+  }
+
+  .page-head {
+    margin-bottom: 32px;
+  }
+
+  .crumb {
+    margin: 0 0 20px;
+    font-family: var(--font-body);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+  }
+
+  .crumb a {
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+
+  .crumb a:hover {
+    color: var(--accent);
+  }
+
+  .page-title {
+    font-family: var(--font-display);
+    font-size: 24px;
+    line-height: 1.4;
+    margin: 0;
+    text-transform: uppercase;
+  }
+
+  .page-sub {
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin: 12px 0 0;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 20px;
+  }
+
+  .notice {
+    font-family: var(--font-body);
+    font-size: 14px;
+    color: var(--text-secondary);
+    padding: 48px 0;
+    text-align: center;
+  }
+
+  .notice a {
+    color: var(--accent);
+  }
+</style>

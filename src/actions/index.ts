@@ -3,25 +3,30 @@ import { z } from 'astro:schema';
 
 import { signInEmail, signOutUser, signUpEmail } from '../lib/auth';
 import { toggleBookmark } from './bookmark';
+import { trackProjectClick } from './click';
 import { deleteComment, postComment } from './comment';
 import { followUser, toggleFollow, unfollowUser } from './follow';
 import { toggleLike } from './like';
 import { submitProject } from './project';
-import { closeTestRequest, requestTesting } from './testing';
+import { reportContent } from './report';
+import { closeTestRequest, requestTesting, submitTestReport } from './testing';
 import { uploadImage } from './upload';
 import { postWipUpdate } from './wip';
 
 export const server = {
   postComment,
   deleteComment,
+  trackProjectClick,
   toggleLike,
   toggleBookmark,
   followUser,
   unfollowUser,
   toggleFollow,
   submitProject,
+  reportContent,
   requestTesting,
   closeTestRequest,
+  submitTestReport,
   uploadImage,
   postWipUpdate,
 

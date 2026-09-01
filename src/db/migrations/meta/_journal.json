@@ -15,6 +15,13 @@
       "when": 1788243143179,
       "tag": "0001_add-project-slug",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1788249450642,
+      "tag": "0002_rainy_tomorrow_man",
+      "breakpoints": true
     }
   ]
 }

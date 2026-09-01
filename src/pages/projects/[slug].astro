@@ -4,7 +4,8 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import CommentThread from '../../components/islands/CommentThread.tsx';
 import type { CommentItem } from '../../components/islands/CommentThread.tsx';
 import LikeButton from '../../components/islands/LikeButton.tsx';
-import Button from '../../components/ui/Button.astro';
+import ReportButton from '../../components/islands/ReportButton';
+import TrackedExternalLink from '../../components/islands/TrackedExternalLink';
 import StatBadge from '../../components/ui/StatBadge.astro';
 import Tag from '../../components/ui/Tag.astro';
 import { db } from '../../db/client';
@@ -204,12 +205,16 @@ const jsonLd = serializeJsonLd({
     {
       project.externalUrl && (
         <div class="actions">
-          <Button href={project.externalUrl} variant="primary" showArrow>
+          <TrackedExternalLink client:load projectId={project.id} href={project.externalUrl}>
             Visit Project
-          </Button>
+          </TrackedExternalLink>
         </div>
       )
     }
+
+    <div class="report-row">
+      <ReportButton client:load targetType="project" targetId={project.id} />
+    </div>
 
     {
       project.techStack.length > 0 && (
@@ -243,6 +248,13 @@ const jsonLd = serializeJsonLd({
           <svg viewBox="0 0 24 24" style="width:100%;height:100%;" fill="none" stroke="currentColor" stroke-width="1.5">
             <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" stroke-linejoin="round" />
             <circle cx="12" cy="12" r="3" />
+          </svg>
+        </Fragment>
+      </StatBadge>
+      <StatBadge variant="inline" value={project.clickCount} label="clicks">
+        <Fragment slot="icon">
+          <svg viewBox="0 0 24 24" style="width:100%;height:100%;" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M5 4v16l5-4 4 5 2-1.5-4-5 6-1.5L5 4Z" stroke-linejoin="round" />
           </svg>
         </Fragment>
       </StatBadge>
@@ -361,6 +373,12 @@ const jsonLd = serializeJsonLd({
 
   .actions {
     margin-top: 28px;
+  }
+
+  .report-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 18px;
   }
 
   .detail-section {

@@ -144,7 +144,7 @@ export const testReports = pgTable('test_reports', {
     .references(() => testRequests.id, { onDelete: 'cascade' }),
   testerId: uuid('tester_id').notNull(),
   summary: text('summary').notNull(),
-  bugsFound: integer('bugs_found').notNull().default(0),
+  bugsFound: text('bugs_found').notNull().default(''),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
