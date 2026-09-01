@@ -1,17 +1,15 @@
 ---
-
+import Layout from '../layouts/Layout.astro';
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<Layout title="Arche Forge">
+  <div style="max-width: 1440px; margin: 0 auto; padding: 80px 32px;">
+    <h1 style="font-family: var(--font-display); font-size: 40px; line-height: 1.3; margin: 0;">
+      BUILD.<br />SHARE.<br /><span style="color: var(--accent);">GET SEEN.</span>
+    </h1>
+    <p style="color: var(--text-secondary); max-width: 480px; margin-top: 24px;">
+      Arche Forge is a repository for developers to showcase their projects, get feedback, and grow
+      together.
+    </p>
+  </div>
+</Layout>
