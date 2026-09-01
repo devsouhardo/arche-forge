@@ -2,6 +2,7 @@ import { ActionError, defineAction } from 'astro:actions';
 import { z } from 'astro:schema';
 
 import { signInEmail, signOutUser, signUpEmail } from '../lib/auth';
+import { adminFlagProject, resolveReport } from './admin';
 import { toggleBookmark } from './bookmark';
 import { trackProjectClick } from './click';
 import { deleteComment, postComment } from './comment';
@@ -14,6 +15,8 @@ import { uploadImage } from './upload';
 import { postWipUpdate } from './wip';
 
 export const server = {
+  adminFlagProject,
+  resolveReport,
   postComment,
   deleteComment,
   trackProjectClick,
