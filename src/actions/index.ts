@@ -8,6 +8,7 @@ import { followUser, toggleFollow, unfollowUser } from './follow';
 import { toggleLike } from './like';
 import { submitProject } from './project';
 import { uploadImage } from './upload';
+import { postWipUpdate } from './wip';
 
 export const server = {
   postComment,
@@ -19,6 +20,7 @@ export const server = {
   toggleFollow,
   submitProject,
   uploadImage,
+  postWipUpdate,
 
   signUp: defineAction({
     accept: 'form',
