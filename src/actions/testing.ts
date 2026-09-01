@@ -3,7 +3,7 @@ import { z } from 'astro/zod';
 import { eq } from 'drizzle-orm';
 
 import { db } from '../db/client';
-import { projects, testRequests } from '../db/schema';
+import { projects, testReports, testRequests } from '../db/schema';
 import { requireUser } from '../lib/auth';
 
 const projectId = z.string().uuid('Project id must be a valid UUID');
@@ -15,6 +15,12 @@ const requestTestingInput = z.object({
 });
 
 const closeTestRequestInput = z.union([testRequestId, z.object({ id: testRequestId })]);
+
+const submitTestReportInput = z.object({
+  test_request_id: testRequestId,
+  summary: z.string().trim().min(1, 'Report summary is required'),
+  bugs_found: z.string().trim().min(1, 'Bug or UX details are required'),
+});
 
 export const requestTesting = defineAction({
   accept: 'json',
@@ -92,5 +98,53 @@ export const closeTestRequest = defineAction({
     }
 
     return closedRequest;
+  },
+});
+
+export const submitTestReport = defineAction({
+  accept: 'json',
+  input: submitTestReportInput,
+  handler: async (input, context) => {
+    const user = await requireUser(context);
+    const [request] = await db
+      .select({ ownerId: projects.ownerId })
+      .from(testRequests)
+      .innerJoin(projects, eq(testRequests.projectId, projects.id))
+      .where(eq(testRequests.id, input.test_request_id))
+      .limit(1);
+
+    if (!request) {
+      throw new ActionError({ code: 'NOT_FOUND', message: 'Testing request not found' });
+    }
+
+    if (request.ownerId.toLowerCase() === user.id.toLowerCase()) {
+      throw new ActionError({
+        code: 'FORBIDDEN',
+        message: 'Project owners cannot submit reports against their own request',
+      });
+    }
+
+    const [report] = await db
+      .insert(testReports)
+      .values({
+        testRequestId: input.test_request_id,
+        testerId: user.id,
+        summary: input.summary,
+        bugsFound: input.bugs_found,
+      })
+      .returning({
+        id: testReports.id,
+        testRequestId: testReports.testRequestId,
+        testerId: testReports.testerId,
+        summary: testReports.summary,
+        bugsFound: testReports.bugsFound,
+        createdAt: testReports.createdAt,
+      });
+
+    if (!report) {
+      throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'Test report could not be created' });
+    }
+
+    return report;
   },
 });
