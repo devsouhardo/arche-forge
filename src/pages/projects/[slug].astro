@@ -2,7 +2,7 @@
 import { eq, sql } from 'drizzle-orm';
 
 import ReportButton from '../../components/islands/ReportButton';
-import Button from '../../components/ui/Button.astro';
+import TrackedExternalLink from '../../components/islands/TrackedExternalLink';
 import StatBadge from '../../components/ui/StatBadge.astro';
 import Tag from '../../components/ui/Tag.astro';
 import { db } from '../../db/client';
@@ -128,9 +128,9 @@ const jsonLd = serializeJsonLd({
     {
       project.externalUrl && (
         <div class="actions">
-          <Button href={project.externalUrl} variant="primary" showArrow>
+          <TrackedExternalLink client:load projectId={project.id} href={project.externalUrl}>
             Visit Project
-          </Button>
+          </TrackedExternalLink>
         </div>
       )
     }
@@ -171,6 +171,13 @@ const jsonLd = serializeJsonLd({
           <svg viewBox="0 0 24 24" style="width:100%;height:100%;" fill="none" stroke="currentColor" stroke-width="1.5">
             <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" stroke-linejoin="round" />
             <circle cx="12" cy="12" r="3" />
+          </svg>
+        </Fragment>
+      </StatBadge>
+      <StatBadge variant="inline" value={project.clickCount} label="clicks">
+        <Fragment slot="icon">
+          <svg viewBox="0 0 24 24" style="width:100%;height:100%;" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M5 4v16l5-4 4 5 2-1.5-4-5 6-1.5L5 4Z" stroke-linejoin="round" />
           </svg>
         </Fragment>
       </StatBadge>
