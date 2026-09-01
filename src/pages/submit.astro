@@ -1,0 +1,21 @@
+---
+import Layout from '../layouts/Layout.astro';
+import SubmitForm from '../components/islands/SubmitForm.tsx';
+
+if (!Astro.locals.user) {
+  return Astro.redirect('/sign-in');
+}
+---
+
+<Layout title="Submit a Project · Arche Forge">
+  <div style="max-width: 720px; margin: 0 auto; padding: 64px 32px;">
+    <h1 style="font-family: var(--font-display); font-size: 20px; line-height: 1.4; margin: 0 0 12px;">
+      SUBMIT A PROJECT
+    </h1>
+    <p style="color: var(--text-secondary); font-size: 14px; margin: 0 0 32px;">
+      Share what you're building. Fields marked <span style="color: var(--accent);">*</span> are required.
+    </p>
+
+    <SubmitForm client:load />
+  </div>
+</Layout>
