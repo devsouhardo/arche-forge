@@ -180,13 +180,21 @@ const pageTitle = `${profile.username} · Arche Forge`;
             <p class="profile-eyebrow">CREATOR PROFILE</p>
             <h1 class="profile-username">@{profile.username}</h1>
           </div>
-          <FollowButton
-            client:load
-            profileId={profile.userId}
-            isOwnProfile={isOwnProfile}
-            initialFollowing={initialFollowing}
-            signedIn={Boolean(currentUser)}
-          />
+          {
+            isOwnProfile ? (
+              <a class="edit-profile-link" href="/settings">
+                Edit Profile
+              </a>
+            ) : (
+              <FollowButton
+                client:load
+                profileId={profile.userId}
+                isOwnProfile={isOwnProfile}
+                initialFollowing={initialFollowing}
+                signedIn={Boolean(currentUser)}
+              />
+            )
+          }
         </div>
 
         <p class="profile-bio">{profile.bio || 'No bio yet.'}</p>
@@ -356,6 +364,26 @@ const pageTitle = `${profile.username} · Arche Forge`;
     font-size: 12px;
     letter-spacing: 0.06em;
     text-transform: uppercase;
+  }
+
+  .edit-profile-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    padding: 7px 12px;
+    color: var(--accent);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: color 0.12s ease, background-color 0.12s ease;
+  }
+
+  .edit-profile-link:hover {
+    background: var(--accent);
+    color: var(--text-on-accent);
   }
 
   .reputation-star {

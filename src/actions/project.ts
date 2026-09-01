@@ -6,6 +6,7 @@ import { dbTx } from '../db/client';
 import { projectTags, projects, projectStatusValues, tags } from '../db/schema';
 import { requireUser } from '../lib/auth';
 import { recomputeReputation } from '../lib/reputation-recompute';
+import { slugify } from '../lib/slugify';
 
 const projectUrl = z
   .string()
@@ -33,19 +34,8 @@ const projectInput = z.object({
   tags: z.array(z.string().trim().min(1, 'Tags cannot be empty').max(64)).max(20).default([]),
 });
 
-function slugify(value: string): string {
-  const slug = value
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-
-  return slug || 'project';
-}
-
 function createProjectSlug(title: string, id: string): string {
-  return `${slugify(title)}-${id.slice(0, 8)}`;
+  return `${slugify(title) || 'project'}-${id.slice(0, 8)}`;
 }
 
 export const submitProject = defineAction({

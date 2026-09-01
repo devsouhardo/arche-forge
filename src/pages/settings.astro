@@ -1,0 +1,42 @@
+---
+import { eq } from 'drizzle-orm';
+
+import Layout from '../layouts/Layout.astro';
+import ProfileForm from '../components/islands/ProfileForm.tsx';
+import { db } from '../db/client';
+import { profiles } from '../db/schema';
+
+export const prerender = false;
+
+if (!Astro.locals.user) {
+  return Astro.redirect('/sign-in');
+}
+
+const [profile] = await db
+  .select({ username: profiles.username, bio: profiles.bio, avatarUrl: profiles.avatarUrl })
+  .from(profiles)
+  .where(eq(profiles.userId, Astro.locals.user.id))
+  .limit(1);
+
+if (!profile) {
+  return Astro.rewrite('/404');
+}
+---
+
+<Layout title="Profile Settings · Arche Forge">
+  <div style="max-width: 720px; margin: 0 auto; padding: 64px 32px;">
+    <h1 style="font-family: var(--font-display); font-size: 20px; line-height: 1.4; margin: 0 0 12px;">
+      PROFILE SETTINGS
+    </h1>
+    <p style="color: var(--text-secondary); font-size: 14px; margin: 0 0 32px;">
+      Set the username, bio, and avatar shown on your public profile.
+    </p>
+
+    <ProfileForm
+      client:load
+      initialUsername={profile.username}
+      initialBio={profile.bio ?? ''}
+      initialAvatarUrl={profile.avatarUrl}
+    />
+  </div>
+</Layout>
