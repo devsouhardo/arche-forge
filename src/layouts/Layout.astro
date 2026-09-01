@@ -9,6 +9,15 @@ interface Props {
 const { title = 'Arche Forge', activeLink = 'EXPLORE' } = Astro.props;
 
 const navLinks = ['EXPLORE', 'UNFINISHED', 'TESTING', 'ABOUT'] as const;
+
+// EXPLORE points at the live browse page (#11). The other three pages do not
+// exist yet, so they stay as "#" until their issues land.
+const navHrefs: Record<(typeof navLinks)[number], string> = {
+  EXPLORE: '/projects',
+  UNFINISHED: '#',
+  TESTING: '#',
+  ABOUT: '#',
+};
 ---
 
 <html lang="en">
@@ -47,7 +56,7 @@ const navLinks = ['EXPLORE', 'UNFINISHED', 'TESTING', 'ABOUT'] as const;
           {
             navLinks.map((link) => (
               <li>
-                <a href="#" class="nav-link" aria-current={link === activeLink ? 'page' : undefined}>
+                <a href={navHrefs[link]} class="nav-link" aria-current={link === activeLink ? 'page' : undefined}>
                   {link}
                 </a>
               </li>

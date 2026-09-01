@@ -35,3 +35,12 @@ shared ProjectCard. Built by three parallel Sonnet workers; DB-backed ACs still 
 Refs: [#54](https://github.com/Sou-hardo/arche-forge/pull/54) (#9),
 [#53](https://github.com/Sou-hardo/arche-forge/pull/53) (#10),
 [#55](https://github.com/Sou-hardo/arche-forge/pull/55) (#11).
+
+## 2026-09-01 · M1 discovery surfaces + comment/like islands · #product #frontend
+What: Category landing pages (with a canonical `src/lib/categories.ts` slug<->label module), the
+search page, the real homepage (hero/stats/featured), and the CommentThread + LikeButton islands
+wired into project detail. Four parallel Sonnet workers, disjoint diffs; DB-backed ACs still unproven.
+Refs: [#56](https://github.com/Sou-hardo/arche-forge/pull/56) (#12),
+[#59](https://github.com/Sou-hardo/arche-forge/pull/59) (#13),
+[#60](https://github.com/Sou-hardo/arche-forge/pull/60) (#14),
+[#58](https://github.com/Sou-hardo/arche-forge/pull/58) (#18).
