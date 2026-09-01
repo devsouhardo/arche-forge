@@ -2,11 +2,14 @@ import { ActionError, defineAction } from 'astro:actions';
 import { z } from 'astro:schema';
 
 import { signInEmail, signOutUser, signUpEmail } from '../lib/auth';
+import { deleteComment, postComment } from './comment';
 import { toggleLike } from './like';
 import { submitProject } from './project';
 import { uploadImage } from './upload';
 
 export const server = {
+  postComment,
+  deleteComment,
   toggleLike,
   submitProject,
   uploadImage,
