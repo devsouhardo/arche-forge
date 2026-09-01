@@ -87,3 +87,13 @@ sequentially in one worktree. #32's worker flagged that main has no merged comme
 integration to #18 rather than building throwaway UI. All three landed real Verify Evidence
 (DB queries, SSR output, a 20x concurrent-load check) with green checks; no merge conflicts.
 Refs: [milestone-sweep](domains/milestone-sweep/README.md) (updated), PR #57, #61, #62.
+
+## 2026-09-01 · M5 sweep: #31, #33 dispatched to codex, merged · #ops
+What: Swept two more unblocked M5 issues (reputation recompute #31, admin actions + auth
+guard #33) with one codex worker reused sequentially. Hit the known Orca dispatch-identity
+`worker_done` rejection again on #31, but this time the dispatch was provably still live
+(`worker-show`) and the worker's own retry succeeded seconds later with no manual recovery
+needed — a milder variant than the earlier app-restart PTY-duplication case. Both PRs landed
+real Verify Evidence (Neon before/after reputation scores, FORBIDDEN rejections for
+non-admins) with green checks; no merge conflicts.
+Refs: [milestone-sweep](domains/milestone-sweep/README.md) (updated), PR #65, #66.
