@@ -1,0 +1,489 @@
+---
+/**
+ * /projects — the browse/filter surface (GitHub issue #11).
+ *
+ * Reads `category`, `tech`, `status` and `page` from the query string, runs a
+ * single server-side Drizzle query against `projects` (with a matching COUNT for
+ * pagination), and renders the shared <ProjectCard>. Filters compose with AND;
+ * unknown filter values are ignored rather than erroring. `tech` matches either
+ * a `tech_stack` entry or a linked tag name (`tags` joined via `project_tags`).
+ */
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
+
+import Layout from '../../layouts/Layout.astro';
+import ProjectCard from '../../components/ProjectCard.astro';
+import { db } from '../../db/client';
+import {
+  comments,
+  likes,
+  projectStatusValues,
+  projectTags,
+  projects,
+  tags,
+} from '../../db/schema';
+
+// This page is data-driven and must run per-request. The project is already
+// `output: 'server'`, so this is belt-and-braces against a future static flip.
+export const prerender = false;
+
+const PAGE_SIZE = 12;
+
+const STATUS_LABELS: Record<(typeof projectStatusValues)[number], string> = {
+  released: 'Released',
+  beta: 'Beta',
+  wip: 'WIP',
+  seeking_testers: 'Seeking Testers',
+};
+
+// --- Read + validate query params -------------------------------------------
+const searchParams = Astro.url.searchParams;
+
+const category = searchParams.get('category')?.trim() || undefined;
+const tech = searchParams.get('tech')?.trim() || undefined;
+
+const rawStatus = searchParams.get('status')?.trim() || undefined;
+const status = projectStatusValues.find((value) => value === rawStatus);
+
+// Clamp `page` to a positive integer; garbage (`abc`, `-3`, `0`, `2.5`) -> 1.
+const rawPage = Number.parseInt(searchParams.get('page') ?? '1', 10);
+let page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+
+// --- Build the composed WHERE ---------------------------------------------------
+const filters = [];
+if (category) filters.push(eq(projects.category, category));
+if (status) filters.push(eq(projects.status, status));
+if (tech) {
+  const needle = tech.toLowerCase();
+  filters.push(
+    sql`(
+      exists (
+        select 1 from unnest(${projects.techStack}) as ts(name)
+        where lower(ts.name) = ${needle}
+      )
+      or exists (
+        select 1 from ${projectTags} pt
+        join ${tags} tg on tg.id = pt.tag_id
+        where pt.project_id = ${projects.id} and lower(tg.name) = ${needle}
+      )
+    )`,
+  );
+}
+const where = filters.length ? and(...filters) : undefined;
+
+// --- Query -------------------------------------------------------------------
+// `filterError` lets the page degrade to an empty state when there is no live
+// database (local dev / CI) instead of throwing a 500.
+let total = 0;
+let totalPages = 1;
+let offset = 0;
+let results: Array<{
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  category: string;
+  status: (typeof projectStatusValues)[number];
+  techStack: string[];
+  logoUrl: string | null;
+  externalUrl: string | null;
+  likeCount: number;
+  commentCount: number;
+  tags: string[];
+}> = [];
+let categories: string[] = [];
+let filterError = false;
+
+try {
+  const [{ value: countValue }] = await db
+    .select({ value: count() })
+    .from(projects)
+    .where(where);
+  total = Number(countValue ?? 0);
+
+  totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (page > totalPages) page = totalPages;
+  offset = (page - 1) * PAGE_SIZE;
+
+  const rows = await db
+    .select({
+      id: projects.id,
+      slug: projects.slug,
+      title: projects.title,
+      description: projects.description,
+      category: projects.category,
+      status: projects.status,
+      techStack: projects.techStack,
+      logoUrl: projects.logoUrl,
+      externalUrl: projects.externalUrl,
+      likeCount: sql<number>`(
+        select count(*)::int from ${likes}
+        where ${likes.targetType} = 'project' and ${likes.targetId} = ${projects.id}
+      )`,
+      commentCount: sql<number>`(
+        select count(*)::int from ${comments}
+        where ${comments.targetType} = 'project' and ${comments.targetId} = ${projects.id}
+      )`,
+    })
+    .from(projects)
+    .where(where)
+    .orderBy(desc(projects.createdAt))
+    .limit(PAGE_SIZE)
+    .offset(offset);
+
+  // Second query: tag names for just this page's projects, joined through the
+  // `project_tags` link table. Kept separate so the paginated COUNT above is
+  // not inflated by the one-to-many join.
+  const tagsByProject = new Map<string, string[]>();
+  const pageIds = rows.map((row) => row.id);
+  if (pageIds.length > 0) {
+    const tagRows = await db
+      .select({ projectId: projectTags.projectId, name: tags.name })
+      .from(projectTags)
+      .innerJoin(tags, eq(tags.id, projectTags.tagId))
+      .where(inArray(projectTags.projectId, pageIds));
+    for (const row of tagRows) {
+      const list = tagsByProject.get(row.projectId) ?? [];
+      list.push(row.name);
+      tagsByProject.set(row.projectId, list);
+    }
+  }
+
+  results = rows.map((row) => ({
+    ...row,
+    likeCount: Number(row.likeCount ?? 0),
+    commentCount: Number(row.commentCount ?? 0),
+    tags: tagsByProject.get(row.id) ?? [],
+  }));
+
+  // Distinct categories power the filter dropdown.
+  const categoryRows = await db
+    .selectDistinct({ category: projects.category })
+    .from(projects)
+    .orderBy(projects.category);
+  categories = categoryRows.map((row) => row.category);
+} catch (error) {
+  console.error('[projects/index] query failed', error);
+  filterError = true;
+}
+
+const hasActiveFilters = Boolean(category || tech || status);
+const rangeStart = total === 0 ? 0 : offset + 1;
+const rangeEnd = Math.min(offset + PAGE_SIZE, total);
+
+/** Build a URL that keeps the current filters and swaps in a new page number. */
+function pageHref(target: number): string {
+  const next = new URLSearchParams();
+  if (category) next.set('category', category);
+  if (tech) next.set('tech', tech);
+  if (status) next.set('status', status);
+  if (target > 1) next.set('page', String(target));
+  const qs = next.toString();
+  return qs ? `/projects?${qs}` : '/projects';
+}
+---
+
+<Layout title="Browse Projects · Arche Forge" activeLink="EXPLORE">
+  <div class="page">
+    <header class="page-head">
+      <h1 class="page-title">BROWSE PROJECTS</h1>
+      <p class="page-sub">
+        {total} project{total === 1 ? '' : 's'}{hasActiveFilters ? ' match your filters' : ' and counting'}
+      </p>
+    </header>
+
+    <form class="filters" method="get">
+      <label class="field">
+        <span>Category</span>
+        <select name="category">
+          <option value="">All</option>
+          {
+            categories.map((value) => (
+              <option value={value} selected={value === category}>
+                {value}
+              </option>
+            ))
+          }
+          {
+            /* Preserve an unknown/typed category so it round-trips visibly. */
+            category && !categories.includes(category) && (
+              <option value={category} selected>
+                {category}
+              </option>
+            )
+          }
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Tech</span>
+        <input type="text" name="tech" value={tech ?? ''} placeholder="e.g. react" />
+      </label>
+
+      <label class="field">
+        <span>Status</span>
+        <select name="status">
+          <option value="">All</option>
+          {
+            projectStatusValues.map((value) => (
+              <option value={value} selected={value === status}>
+                {STATUS_LABELS[value]}
+              </option>
+            ))
+          }
+        </select>
+      </label>
+
+      <div class="filter-actions">
+        <button type="submit" class="btn-apply">Apply</button>
+        {
+          hasActiveFilters && (
+            <a class="btn-clear" href="/projects">
+              Clear
+            </a>
+          )
+        }
+      </div>
+    </form>
+
+    {
+      filterError ? (
+        <p class="notice">Could not load projects right now. Try again shortly.</p>
+      ) : results.length === 0 ? (
+        <p class="notice">
+          No projects{hasActiveFilters ? ' match these filters' : ' yet'}.
+          {hasActiveFilters && (
+            <>
+              {' '}
+              <a href="/projects">Clear filters</a>
+            </>
+          )}
+        </p>
+      ) : (
+        <>
+          <div class="grid">
+            {results.map((project) => (
+              <ProjectCard
+                slug={project.slug}
+                title={project.title}
+                description={project.description}
+                category={project.category}
+                status={project.status}
+                techStack={project.techStack}
+                tags={project.tags}
+                logoUrl={project.logoUrl}
+                externalUrl={project.externalUrl}
+                likeCount={project.likeCount}
+                commentCount={project.commentCount}
+              />
+            ))}
+          </div>
+
+          <nav class="pagination" aria-label="Pagination">
+            {page > 1 ? (
+              <a class="page-link" href={pageHref(page - 1)} rel="prev">
+                ‹ Prev
+              </a>
+            ) : (
+              <span class="page-link is-disabled">‹ Prev</span>
+            )}
+
+            <span class="page-status">
+              Page {page} of {totalPages}
+              <span class="page-range">
+                ({rangeStart}–{rangeEnd} of {total})
+              </span>
+            </span>
+
+            {page < totalPages ? (
+              <a class="page-link" href={pageHref(page + 1)} rel="next">
+                Next ›
+              </a>
+            ) : (
+              <span class="page-link is-disabled">Next ›</span>
+            )}
+          </nav>
+        </>
+      )
+    }
+  </div>
+</Layout>
+
+<style>
+  .page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 64px 32px 96px;
+  }
+
+  .page-head {
+    margin-bottom: 32px;
+  }
+
+  .page-title {
+    font-family: var(--font-display);
+    font-size: 24px;
+    line-height: 1.4;
+    margin: 0;
+  }
+
+  .page-sub {
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin: 12px 0 0;
+  }
+
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px;
+    padding: 20px;
+    background-color: var(--surface);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+    margin-bottom: 32px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-family: var(--font-body);
+    font-size: 12px;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .field select,
+  .field input {
+    min-width: 180px;
+    background-color: var(--bg);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 13px;
+    padding: 8px 10px;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  .field select:focus,
+  .field input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .btn-apply {
+    background-color: var(--accent);
+    color: var(--text-on-accent);
+    border: none;
+    border-radius: var(--radius);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 9px 20px;
+    cursor: pointer;
+  }
+
+  .btn-apply:hover {
+    background-color: var(--accent-hover);
+  }
+
+  .btn-clear {
+    font-family: var(--font-body);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+
+  .btn-clear:hover {
+    color: var(--accent);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 20px;
+  }
+
+  .notice {
+    font-family: var(--font-body);
+    font-size: 14px;
+    color: var(--text-secondary);
+    padding: 48px 0;
+    text-align: center;
+  }
+
+  .notice a {
+    color: var(--accent);
+  }
+
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 48px;
+    font-family: var(--font-body);
+    font-size: 13px;
+  }
+
+  .page-link {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    color: var(--accent);
+    text-decoration: none;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 8px 16px;
+  }
+
+  .page-link:hover {
+    border-color: var(--accent-hover);
+    color: var(--accent-hover);
+  }
+
+  .page-link.is-disabled {
+    border-color: var(--surface-border);
+    color: var(--text-secondary);
+    pointer-events: none;
+  }
+
+  .page-status {
+    color: var(--text-secondary);
+    letter-spacing: 0.04em;
+  }
+
+  .page-range {
+    margin-left: 6px;
+    opacity: 0.7;
+  }
+
+  @media (max-width: 640px) {
+    .field select,
+    .field input {
+      min-width: 0;
+      width: 100%;
+    }
+
+    .field {
+      flex: 1 1 100%;
+    }
+  }
+</style>
