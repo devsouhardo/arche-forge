@@ -2,10 +2,10 @@ import { defineMiddleware } from 'astro:middleware';
 
 import { db } from './db/client';
 import { profiles } from './db/schema';
-import { getSession } from './lib/auth';
+import { getSession, refreshSession } from './lib/auth';
 
 export const onRequest = defineMiddleware(async (context, next) => {
-  const user = await getSession(context);
+  const user = (await getSession(context)) ?? (await refreshSession(context));
   context.locals.user = user;
 
   if (user) {
