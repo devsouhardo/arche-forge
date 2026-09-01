@@ -4,10 +4,10 @@ import { desc, eq } from 'drizzle-orm';
 import CloseTestRequestButton from '../../components/islands/CloseTestRequestButton.tsx';
 import TestReportForm from '../../components/islands/TestReportForm.tsx';
 import Tag from '../../components/ui/Tag.astro';
-import { profiles, projects, testReports, testRequests } from '../../db/schema';
 import { db } from '../../db/client';
+import { profiles, projects, testReports, testRequests } from '../../db/schema';
 import Layout from '../../layouts/Layout.astro';
-import { STATUS_LABELS, statusBadgeStyle, type ProjectStatus } from '../../lib/projectStatus';
+import { type ProjectStatus, STATUS_LABELS, statusBadgeStyle } from '../../lib/projectStatus';
 
 // Request data and reports are both read per request so freshly submitted
 // reports appear on the next render.
@@ -110,7 +110,8 @@ const isProjectOwner = Boolean(
 );
 const projectStatus = request.projectStatus as ProjectStatus;
 const projectStatusLabel = STATUS_LABELS[projectStatus] ?? request.projectStatus.toUpperCase();
-const projectStatusStyle = projectStatus in STATUS_LABELS ? statusBadgeStyle(projectStatus) : undefined;
+const projectStatusStyle =
+  projectStatus in STATUS_LABELS ? statusBadgeStyle(projectStatus) : undefined;
 const requestStatusLabel = request.status === 'open' ? 'OPEN' : 'CLOSED';
 
 function formatDate(date: Date): string {
@@ -122,7 +123,8 @@ function formatDate(date: Date): string {
 
 const canonicalUrl = new URL(`/testing/${request.id}`, Astro.url.origin).href;
 const metaDescription =
-  request.notes?.trim() || `Test the ${request.projectTitle} project and share your feedback with its owner.`;
+  request.notes?.trim() ||
+  `Test the ${request.projectTitle} project and share your feedback with its owner.`;
 const pageTitle = `Test ${request.projectTitle} · Arche Forge`;
 ---
 

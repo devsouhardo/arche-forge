@@ -16,7 +16,10 @@ const usernameInput = z
       .string()
       .min(3, 'Username must be at least 3 characters')
       .max(32, 'Username must be 32 characters or fewer')
-      .regex(/^[a-z0-9_-]+$/, 'Username can only contain lowercase letters, numbers, hyphens, and underscores'),
+      .regex(
+        /^[a-z0-9_-]+$/,
+        'Username can only contain lowercase letters, numbers, hyphens, and underscores',
+      ),
   );
 
 const optionalText = (max: number) =>

@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { actions } from 'astro:actions';
+import { useState } from 'react';
 
 interface CloseTestRequestButtonProps {
   /** UUID of the test request to close. */
@@ -45,7 +45,12 @@ export default function CloseTestRequestButton({ testRequestId }: CloseTestReque
 
   return (
     <div className="ctr">
-      <button type="button" className="ctr-button" disabled={closing} onClick={() => void closeRequest()}>
+      <button
+        type="button"
+        className="ctr-button"
+        disabled={closing}
+        onClick={() => void closeRequest()}
+      >
         {closing ? 'CLOSING…' : 'CLOSE REQUEST'}
       </button>
       {error && (

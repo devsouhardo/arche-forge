@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { actions, isInputError } from 'astro:actions';
+import { useState } from 'react';
 
 /**
  * CommentThread island (issue #18).

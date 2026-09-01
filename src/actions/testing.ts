@@ -39,7 +39,10 @@ export const requestTesting = defineAction({
     }
 
     if (project.ownerId.toLowerCase() !== user.id.toLowerCase()) {
-      throw new ActionError({ code: 'FORBIDDEN', message: 'Only the project owner can request testing' });
+      throw new ActionError({
+        code: 'FORBIDDEN',
+        message: 'Only the project owner can request testing',
+      });
     }
 
     const [request] = await db
@@ -54,7 +57,10 @@ export const requestTesting = defineAction({
       });
 
     if (!request) {
-      throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'Testing request could not be created' });
+      throw new ActionError({
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'Testing request could not be created',
+      });
     }
 
     return request;
@@ -79,7 +85,10 @@ export const closeTestRequest = defineAction({
     }
 
     if (request.ownerId.toLowerCase() !== user.id.toLowerCase()) {
-      throw new ActionError({ code: 'FORBIDDEN', message: 'Only the project owner can close testing requests' });
+      throw new ActionError({
+        code: 'FORBIDDEN',
+        message: 'Only the project owner can close testing requests',
+      });
     }
 
     const [closedRequest] = await db
@@ -144,7 +153,10 @@ export const submitTestReport = defineAction({
         });
 
       if (!report) {
-        throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'Test report could not be created' });
+        throw new ActionError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: 'Test report could not be created',
+        });
       }
 
       await recomputeReputation(user.id, tx);

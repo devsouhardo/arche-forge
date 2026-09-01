@@ -1,12 +1,11 @@
 ---
 import { and, desc, eq, inArray } from 'drizzle-orm';
-
-import CommentThread from '../../components/islands/CommentThread.tsx';
 import type { CommentItem } from '../../components/islands/CommentThread.tsx';
+import CommentThread from '../../components/islands/CommentThread.tsx';
 import WipUpdateForm from '../../components/islands/WipUpdateForm.tsx';
 import Tag from '../../components/ui/Tag.astro';
-import { comments, profiles, projects, wipUpdates } from '../../db/schema';
 import { db } from '../../db/client';
+import { comments, profiles, projects, wipUpdates } from '../../db/schema';
 import Layout from '../../layouts/Layout.astro';
 
 // This page reads the project and its progress feed on every request.
@@ -91,7 +90,9 @@ if (!project) {
   return Astro.rewrite('/404');
 }
 
-const isProjectOwner = Boolean(currentUser && currentUser.id.toLowerCase() === project.ownerId.toLowerCase());
+const isProjectOwner = Boolean(
+  currentUser && currentUser.id.toLowerCase() === project.ownerId.toLowerCase(),
+);
 
 const STATUS_LABELS: Record<string, string> = {
   released: 'RELEASED',

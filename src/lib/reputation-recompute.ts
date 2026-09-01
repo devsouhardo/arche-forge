@@ -3,8 +3,8 @@ import { count, eq } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 
 import { db } from '../db/client';
+import type * as schema from '../db/schema';
 import { comments, profiles, projects, testReports } from '../db/schema';
-import * as schema from '../db/schema';
 import { computeReputation, type ReputationCounts } from './reputation';
 
 // Either the default HTTP db or a dbTx.transaction() callback's tx — both `db` and `tx` satisfy
@@ -17,7 +17,10 @@ type Executor = Pick<PgDatabase<any, typeof schema>, 'select' | 'update'>;
  * Each count is queried independently so joins cannot multiply rows from the
  * other activity tables.
  */
-export async function getReputationCounts(userId: string, executor: Executor = db): Promise<ReputationCounts> {
+export async function getReputationCounts(
+  userId: string,
+  executor: Executor = db,
+): Promise<ReputationCounts> {
   const [projectRows, commentRows, reportRows] = await Promise.all([
     executor.select({ value: count() }).from(projects).where(eq(projects.ownerId, userId)),
     executor.select({ value: count() }).from(comments).where(eq(comments.authorId, userId)),
@@ -39,7 +42,10 @@ export async function getReputationCounts(userId: string, executor: Executor = d
  * else's comment recomputes for the comment's author). Pass a `dbTx.transaction`
  * `tx` when called alongside other writes that must commit or roll back together.
  */
-export async function recomputeReputation(userId: string, executor: Executor = db): Promise<number> {
+export async function recomputeReputation(
+  userId: string,
+  executor: Executor = db,
+): Promise<number> {
   const reputationScore = computeReputation(await getReputationCounts(userId, executor));
   const [profile] = await executor
     .update(profiles)
@@ -48,7 +54,10 @@ export async function recomputeReputation(userId: string, executor: Executor = d
     .returning({ id: profiles.id });
 
   if (!profile) {
-    throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'Profile reputation could not be updated' });
+    throw new ActionError({
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'Profile reputation could not be updated',
+    });
   }
 
   return reputationScore;

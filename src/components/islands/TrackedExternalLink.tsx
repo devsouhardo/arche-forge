@@ -1,5 +1,5 @@
-import { useState, type MouseEvent, type ReactNode } from 'react';
 import { actions } from 'astro:actions';
+import { type MouseEvent, type ReactNode, useState } from 'react';
 
 interface TrackedExternalLinkProps {
   projectId: string;
@@ -11,7 +11,11 @@ interface TrackedExternalLinkProps {
  * Records a project click before following its external URL. The navigation
  * still proceeds if tracking fails, so analytics cannot block the destination.
  */
-export default function TrackedExternalLink({ projectId, href, children }: TrackedExternalLinkProps) {
+export default function TrackedExternalLink({
+  projectId,
+  href,
+  children,
+}: TrackedExternalLinkProps) {
   const [pending, setPending] = useState(false);
 
   const follow = async (event: MouseEvent<HTMLAnchorElement>) => {
@@ -47,7 +51,15 @@ export default function TrackedExternalLink({ projectId, href, children }: Track
       onClick={(event) => void follow(event)}
     >
       {children}
-      <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <svg
+        viewBox="0 0 16 16"
+        width="12"
+        height="12"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        aria-hidden="true"
+      >
         <path d="M6 3l5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       <style>{`

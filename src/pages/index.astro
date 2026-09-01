@@ -23,14 +23,20 @@
  */
 import { actions } from 'astro:actions';
 import { count, desc, eq, sql } from 'drizzle-orm';
-
-import Layout from '../layouts/Layout.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import Button from '../components/ui/Button.astro';
 import CornerBracket from '../components/ui/CornerBracket.astro';
 import StatBadge from '../components/ui/StatBadge.astro';
 import { db } from '../db/client';
-import { bookmarks, comments, likes, profiles, projectStatusValues, projects } from '../db/schema';
+import {
+  bookmarks,
+  comments,
+  likes,
+  profiles,
+  type projectStatusValues,
+  projects,
+} from '../db/schema';
+import Layout from '../layouts/Layout.astro';
 
 // Data-driven; must run per-request. The project is already `output: 'server'`,
 // this is belt-and-braces against a future static flip (mirrors /projects).

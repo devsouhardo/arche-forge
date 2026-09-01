@@ -1,8 +1,8 @@
 import 'dotenv/config';
 
 import { ActionError } from 'astro:actions';
-import { createRemoteJWKSet, jwtVerify } from 'jose';
 import type { APIContext } from 'astro';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 
 import { db } from '../db/client';
 import { profiles } from '../db/schema';
@@ -155,7 +155,10 @@ async function ensureProfile(user: SessionUser): Promise<void> {
   for (let attempt = 0; attempt < MAX_USERNAME_ATTEMPTS; attempt += 1) {
     const username = attempt === 0 ? base : `${base}-${attempt + 1}`;
     try {
-      await db.insert(profiles).values({ userId: user.id, username }).onConflictDoNothing({ target: profiles.userId });
+      await db
+        .insert(profiles)
+        .values({ userId: user.id, username })
+        .onConflictDoNothing({ target: profiles.userId });
       return;
     } catch (error) {
       if (isUniqueViolation(error) && attempt < MAX_USERNAME_ATTEMPTS - 1) continue;

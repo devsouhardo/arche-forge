@@ -2,14 +2,13 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 
 import BookmarkButton from '../../components/islands/BookmarkButton.tsx';
-import CommentThread from '../../components/islands/CommentThread.tsx';
 import type { CommentItem } from '../../components/islands/CommentThread.tsx';
+import CommentThread from '../../components/islands/CommentThread.tsx';
 import LikeButton from '../../components/islands/LikeButton.tsx';
 import ReportButton from '../../components/islands/ReportButton';
 import TrackedExternalLink from '../../components/islands/TrackedExternalLink';
 import Tag from '../../components/ui/Tag.astro';
 import { db } from '../../db/client';
-import { isBotUserAgent } from '../../lib/botDetection';
 import {
   bookmarks,
   comments,
@@ -20,6 +19,7 @@ import {
   testRequests,
 } from '../../db/schema';
 import Layout from '../../layouts/Layout.astro';
+import { isBotUserAgent } from '../../lib/botDetection';
 import { STATUS_LABELS, statusBadgeStyle } from '../../lib/projectStatus';
 
 // Server-rendered: the DB read and the view-count write must happen per request.
@@ -172,8 +172,7 @@ const metaDescription =
     ? `${project.description.slice(0, 152).trimEnd()}…`
     : project.description;
 
-const ogImage =
-  project.logoUrl ?? screenshots[0] ?? new URL('/favicon.svg', Astro.url.origin).href;
+const ogImage = project.logoUrl ?? screenshots[0] ?? new URL('/favicon.svg', Astro.url.origin).href;
 
 const pageTitle = `${project.title} · Arche Forge`;
 const statusLabel = STATUS_LABELS[project.status] ?? project.status.toUpperCase();

@@ -8,13 +8,12 @@
  * AdminModerationQueue island and call the admin-gated Astro Actions.
  */
 import { and, count, desc, eq, sql } from 'drizzle-orm';
-
-import AdminModerationQueue from '../../components/islands/AdminModerationQueue';
 import type { AdminReport, ProjectStatus } from '../../components/islands/AdminModerationQueue';
-import { comments, likes, projects, reports, testReports } from '../../db/schema';
+import AdminModerationQueue from '../../components/islands/AdminModerationQueue';
 import { db } from '../../db/client';
-import { isAdmin } from '../../lib/auth';
+import { comments, likes, projects, reports, testReports } from '../../db/schema';
 import Layout from '../../layouts/Layout.astro';
+import { isAdmin } from '../../lib/auth';
 
 export const prerender = false;
 
@@ -55,22 +54,29 @@ let platformStats: PlatformStats = {
 let statsError = false;
 
 try {
-  const [projectAgg, likeAgg, commentAgg, testReportAgg, reportAgg, resolvedReportAgg, openReportAgg] =
-    await Promise.all([
-      db
-        .select({
-          count: count(),
-          views: sql<number>`coalesce(sum(${projects.viewCount}), 0)::int`,
-          clicks: sql<number>`coalesce(sum(${projects.clickCount}), 0)::int`,
-        })
-        .from(projects),
-      db.select({ count: count() }).from(likes),
-      db.select({ count: count() }).from(comments),
-      db.select({ count: count() }).from(testReports),
-      db.select({ count: count() }).from(reports),
-      db.select({ count: count() }).from(reports).where(eq(reports.status, 'resolved')),
-      db.select({ count: count() }).from(reports).where(eq(reports.status, 'open')),
-    ]);
+  const [
+    projectAgg,
+    likeAgg,
+    commentAgg,
+    testReportAgg,
+    reportAgg,
+    resolvedReportAgg,
+    openReportAgg,
+  ] = await Promise.all([
+    db
+      .select({
+        count: count(),
+        views: sql<number>`coalesce(sum(${projects.viewCount}), 0)::int`,
+        clicks: sql<number>`coalesce(sum(${projects.clickCount}), 0)::int`,
+      })
+      .from(projects),
+    db.select({ count: count() }).from(likes),
+    db.select({ count: count() }).from(comments),
+    db.select({ count: count() }).from(testReports),
+    db.select({ count: count() }).from(reports),
+    db.select({ count: count() }).from(reports).where(eq(reports.status, 'resolved')),
+    db.select({ count: count() }).from(reports).where(eq(reports.status, 'open')),
+  ]);
 
   platformStats = {
     totalProjects: Number(projectAgg[0]?.count ?? 0),
@@ -107,29 +113,25 @@ try {
       commentTargetType: comments.targetType,
     })
     .from(reports)
-    .leftJoin(
-      projects,
-      and(eq(reports.targetType, 'project'), eq(reports.targetId, projects.id)),
-    )
-    .leftJoin(
-      comments,
-      and(eq(reports.targetType, 'comment'), eq(reports.targetId, comments.id)),
-    )
+    .leftJoin(projects, and(eq(reports.targetType, 'project'), eq(reports.targetId, projects.id)))
+    .leftJoin(comments, and(eq(reports.targetType, 'comment'), eq(reports.targetId, comments.id)))
     .where(eq(reports.status, 'open'))
     .orderBy(desc(reports.createdAt));
 
   reportRows = rows.map((row) => {
     const isProject = row.targetType === 'project' && Boolean(row.projectId);
     const isComment = row.targetType === 'comment' && Boolean(row.commentId);
-    const targetTitle = isProject ? row.projectTitle! : isComment ? 'Community comment' : 'Reported content';
+    const targetTitle = isProject
+      ? row.projectTitle!
+      : isComment
+        ? 'Community comment'
+        : 'Reported content';
     const targetPreview = isProject
       ? row.projectDescription!
       : isComment
         ? row.commentBody!
         : 'The reported target is no longer available.';
-    const targetHref = isProject && row.projectSlug
-      ? `/projects/${row.projectSlug}`
-      : null;
+    const targetHref = isProject && row.projectSlug ? `/projects/${row.projectSlug}` : null;
 
     const projectStatus =
       row.projectStatus === 'released' ||

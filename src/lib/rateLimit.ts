@@ -1,6 +1,6 @@
 import { ActionError } from 'astro:actions';
-import { sql } from 'drizzle-orm';
 import type { APIContext } from 'astro';
+import { sql } from 'drizzle-orm';
 
 import { db } from '../db/client';
 import { rateLimits } from '../db/schema';
@@ -49,6 +49,9 @@ export async function enforceRateLimit(
     .returning({ count: rateLimits.count });
 
   if ((row?.count ?? 0) > limit) {
-    throw new ActionError({ code: 'TOO_MANY_REQUESTS', message: 'Too many requests — please slow down.' });
+    throw new ActionError({
+      code: 'TOO_MANY_REQUESTS',
+      message: 'Too many requests — please slow down.',
+    });
   }
 }
