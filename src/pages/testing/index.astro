@@ -1,0 +1,340 @@
+---
+/**
+ * /testing — the Testing Hub landing page (GitHub issue #27).
+ *
+ * Lists every OPEN test request, newest first, joined to its project for the
+ * title, logo and category. Each entry is rendered with the shared <Card>
+ * primitive and links to `/testing/<request id>` (that detail route is a
+ * separate issue and does not exist yet — we still link to it).
+ *
+ * Closed requests are excluded by the `status = 'open'` predicate in the
+ * WHERE clause. The query is wrapped in try/catch so the page degrades to an
+ * empty/error state when there is no live database (local dev / CI), matching
+ * the house pattern in `src/pages/projects/index.astro`.
+ */
+import { desc, eq } from 'drizzle-orm';
+
+import Layout from '../../layouts/Layout.astro';
+import Card from '../../components/ui/Card.astro';
+import Tag from '../../components/ui/Tag.astro';
+import { db } from '../../db/client';
+import { projects, testRequests } from '../../db/schema';
+
+// Data-driven and must run per-request. The project is already
+// `output: 'server'`; this is belt-and-braces against a future static flip.
+export const prerender = false;
+
+// Deterministic icon-tile color per project, mirroring <ProjectCard>'s chip so
+// the two surfaces feel like one system. Pure function of the slug.
+const CHIP_COLORS = ['#1a1035', '#2b2018', '#0f2a24', '#241a2e', '#12233a', '#2e1a1a'];
+function chipColorFor(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  return CHIP_COLORS[hash % CHIP_COLORS.length];
+}
+
+// Absolute date (always shown) + a coarse relative string (shown alongside).
+const ABS_DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
+function relativeFrom(date: Date, now: Date = new Date()): string {
+  const seconds = Math.round((now.getTime() - date.getTime()) / 1000);
+  if (seconds < 60) return 'just now';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  const days = Math.round(hours / 24);
+  if (days < 30) return `${days} day${days === 1 ? '' : 's'} ago`;
+  const months = Math.round(days / 30);
+  if (months < 12) return `${months} month${months === 1 ? '' : 's'} ago`;
+  const years = Math.round(months / 12);
+  return `${years} year${years === 1 ? '' : 's'} ago`;
+}
+
+// --- Query -----------------------------------------------------------------
+// `loadError` lets the page degrade to a notice when there is no live database
+// (local dev / CI) instead of throwing a 500.
+interface OpenRequest {
+  id: string;
+  notes: string | null;
+  createdAt: Date;
+  projectTitle: string;
+  projectSlug: string;
+  projectCategory: string;
+  projectLogoUrl: string | null;
+}
+
+let requests: OpenRequest[] = [];
+let loadError = false;
+
+try {
+  requests = await db
+    .select({
+      id: testRequests.id,
+      notes: testRequests.notes,
+      createdAt: testRequests.createdAt,
+      projectTitle: projects.title,
+      projectSlug: projects.slug,
+      projectCategory: projects.category,
+      projectLogoUrl: projects.logoUrl,
+    })
+    .from(testRequests)
+    .innerJoin(projects, eq(projects.id, testRequests.projectId))
+    .where(eq(testRequests.status, 'open'))
+    .orderBy(desc(testRequests.createdAt));
+} catch (error) {
+  console.error('[testing/index] query failed', error);
+  loadError = true;
+}
+
+const now = new Date();
+
+// --- SEO -----------------------------------------------------------------
+const pageTitle = 'Testing Hub · Arche Forge';
+const metaDescription =
+  'Browse open test requests on Arche Forge — projects looking for testers ' +
+  'to try builds, file bugs, and share feedback.';
+---
+
+<Layout title={pageTitle} activeLink="TESTING">
+  <Fragment slot="head">
+    <meta name="description" content={metaDescription} />
+    <meta name="robots" content="index,follow" />
+
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={metaDescription} />
+    <meta property="og:type" content="website" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={metaDescription} />
+  </Fragment>
+
+  <div class="page">
+    <header class="page-head">
+      <h1 class="page-title">TESTING HUB</h1>
+      <p class="page-sub">
+        {
+          loadError
+            ? 'Open test requests'
+            : `${requests.length} open request${requests.length === 1 ? '' : 's'} looking for testers`
+        }
+      </p>
+    </header>
+
+    {
+      loadError ? (
+        <p class="notice">Could not load test requests right now. Try again shortly.</p>
+      ) : requests.length === 0 ? (
+        <div class="empty">
+          <p class="empty-title">NO OPEN TEST REQUESTS</p>
+          <p class="empty-body">
+            Nobody is asking for testers at the moment. Check back soon, or
+            {' '}
+            <a href="/projects">browse projects</a> in the meantime.
+          </p>
+        </div>
+      ) : (
+        <ul class="request-list">
+          {requests.map((request) => (
+            <li>
+              <a class="request-link" href={`/testing/${request.id}`}>
+                <Card class="request-card">
+                  <div class="request-head">
+                    <div
+                      class="request-icon"
+                      style={`background-color: ${chipColorFor(request.projectSlug)};`}
+                    >
+                      {request.projectLogoUrl ? (
+                        <img src={request.projectLogoUrl} alt="" loading="lazy" />
+                      ) : (
+                        <span class="request-initial">
+                          {(request.projectTitle.trim()[0] ?? '?').toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+                    <div class="request-heading">
+                      <h2 class="request-title">{request.projectTitle}</h2>
+                      <div class="request-tags">
+                        <Tag>{request.projectCategory}</Tag>
+                      </div>
+                    </div>
+                  </div>
+
+                  {request.notes && <p class="request-notes">{request.notes}</p>}
+
+                  <div class="request-divider" />
+
+                  <p class="request-meta">
+                    Requested{' '}
+                    <time datetime={request.createdAt.toISOString()}>
+                      {ABS_DATE.format(request.createdAt)}
+                    </time>{' '}
+                    · {relativeFrom(request.createdAt, now)}
+                  </p>
+                </Card>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </div>
+</Layout>
+
+<style>
+  .page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 64px 32px 96px;
+  }
+
+  .page-head {
+    margin-bottom: 32px;
+  }
+
+  .page-title {
+    font-family: var(--font-display);
+    font-size: 24px;
+    line-height: 1.4;
+    margin: 0;
+  }
+
+  .page-sub {
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin: 12px 0 0;
+  }
+
+  .request-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 20px;
+  }
+
+  .request-link {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .request-card {
+    height: 100%;
+    transition: border-color 0.12s ease;
+  }
+
+  .request-link:hover .request-card {
+    border-color: var(--accent);
+  }
+
+  .request-head {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .request-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius);
+    flex-shrink: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .request-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .request-initial {
+    font-family: var(--font-display);
+    font-size: 16px;
+    color: var(--text-primary);
+  }
+
+  .request-heading {
+    min-width: 0;
+  }
+
+  .request-title {
+    font-family: var(--font-display);
+    font-size: 15px;
+    line-height: 1.4;
+    margin: 0 0 8px;
+    color: var(--text-primary);
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+
+  .request-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .request-notes {
+    font-family: var(--font-body);
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin: 14px 0 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .request-divider {
+    border-top: 1px dotted var(--surface-border);
+    margin: 16px 0 12px;
+  }
+
+  .request-meta {
+    font-family: var(--font-body);
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin: 0;
+  }
+
+  .empty {
+    border: 1px dashed var(--surface-border);
+    border-radius: var(--radius);
+    background-color: var(--surface);
+    padding: 56px 32px;
+    text-align: center;
+  }
+
+  .empty-title {
+    font-family: var(--font-display);
+    font-size: 15px;
+    color: var(--text-primary);
+    margin: 0 0 12px;
+  }
+
+  .empty-body {
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin: 0;
+    line-height: 1.6;
+  }
+
+  .empty-body a {
+    color: var(--accent);
+  }
+
+  .notice {
+    font-family: var(--font-body);
+    font-size: 14px;
+    color: var(--text-secondary);
+    padding: 48px 0;
+    text-align: center;
+  }
+</style>
