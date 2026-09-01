@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /dev/
 
 Sitemap: https://arche-forge-chi.vercel.app/sitemap-index.xml

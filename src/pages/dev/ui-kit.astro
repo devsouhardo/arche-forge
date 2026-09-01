@@ -6,6 +6,13 @@ import Card from '../../components/ui/Card.astro';
 import CornerBracket from '../../components/ui/CornerBracket.astro';
 import StatBadge from '../../components/ui/StatBadge.astro';
 
+export const prerender = false;
+
+// Component gallery for local development only — 404 in production.
+if (!import.meta.env.DEV) {
+  return Astro.rewrite('/404');
+}
+
 const iconStyle = 'width:100%;height:100%;';
 ---
 
