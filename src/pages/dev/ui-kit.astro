@@ -1,0 +1,161 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Button from '../../components/ui/Button.astro';
+import Tag from '../../components/ui/Tag.astro';
+import Card from '../../components/ui/Card.astro';
+import CornerBracket from '../../components/ui/CornerBracket.astro';
+import StatBadge from '../../components/ui/StatBadge.astro';
+
+const iconStyle = 'width:100%;height:100%;';
+---
+
+<Layout title="UI Kit · Arche Forge">
+  <div style="max-width: 1000px; margin: 0 auto; padding: 60px 32px; display: flex; flex-direction: column; gap: 56px;">
+    <section>
+      <h2 style="font-family: var(--font-display); font-size: 16px; margin: 0 0 20px;">BUTTON</h2>
+      <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: center;">
+        <Button variant="primary" showArrow>Explore Projects</Button>
+        <Button variant="secondary">How It Works</Button>
+        <Button variant="primary" href="#">Primary Link</Button>
+        <Button variant="secondary" href="#">Secondary Link</Button>
+      </div>
+    </section>
+
+    <section>
+      <h2 style="font-family: var(--font-display); font-size: 16px; margin: 0 0 20px;">TAG</h2>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <Tag>Web App</Tag>
+        <Tag>CLI Tool</Tag>
+        <Tag>Desktop App</Tag>
+        <Tag>Game Dev</Tag>
+      </div>
+    </section>
+
+    <section>
+      <h2 style="font-family: var(--font-display); font-size: 16px; margin: 0 0 20px;">CARD</h2>
+      <div style="max-width: 280px;">
+        <Card>
+          <div style="display: flex; gap: 12px; align-items: flex-start;">
+            <div style="width: 48px; height: 48px; border-radius: 8px; background: #1a1035; flex-shrink: 0;"></div>
+            <div>
+              <h3 style="font-family: var(--font-display); font-size: 16px; margin: 0 0 6px; color: var(--text-primary);">
+                LUNAR
+              </h3>
+              <p style="font-family: var(--font-body); font-size: 13px; color: var(--text-secondary); margin: 0;">
+                A space for your thoughts.
+              </p>
+            </div>
+          </div>
+          <div style="margin-top: 14px;">
+            <Tag>Web App</Tag>
+          </div>
+          <p style="font-family: var(--font-body); font-size: 13px; color: var(--text-secondary); margin: 14px 0 0;">
+            Minimal journaling app with focus on privacy and calm.
+          </p>
+          <div style="border-top: 1px dotted var(--surface-border); margin: 16px 0 12px;"></div>
+          <div style="display: flex; gap: 16px;">
+            <StatBadge variant="inline" value="128">
+              <Fragment slot="icon">
+                <svg viewBox="0 0 24 24" style={iconStyle} fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path
+                    d="M12 2l2.9 6.5 7.1.6-5.4 4.7 1.6 7-6.2-3.8-6.2 3.8 1.6-7-5.4-4.7 7.1-.6z"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </Fragment>
+            </StatBadge>
+            <StatBadge variant="inline" value="36">
+              <Fragment slot="icon">
+                <svg viewBox="0 0 24 24" style={iconStyle} fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M21 11.5a8.5 8.5 0 01-8.5 8.5H4l2.4-3.6A8.5 8.5 0 1121 11.5z" stroke-linejoin="round" />
+                </svg>
+              </Fragment>
+            </StatBadge>
+            <StatBadge variant="inline" value="">
+              <Fragment slot="icon">
+                <svg viewBox="0 0 24 24" style={iconStyle} fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path
+                    d="M14 3h7v7M21 3l-9 9M19 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </Fragment>
+            </StatBadge>
+          </div>
+        </Card>
+      </div>
+    </section>
+
+    <section>
+      <h2 style="font-family: var(--font-display); font-size: 16px; margin: 0 0 24px;">CORNER BRACKET</h2>
+      <CornerBracket>
+        <p style="font-family: var(--font-display); font-size: 14px; line-height: 1.6; color: var(--accent); margin: 0;">
+          FORGE YOUR IDEAS.<br />SHAPE THE FUTURE.
+        </p>
+      </CornerBracket>
+    </section>
+
+    <section>
+      <h2 style="font-family: var(--font-display); font-size: 16px; margin: 0 0 24px;">STAT BADGE</h2>
+
+      <p style="font-family: var(--font-body); font-size: 12px; color: var(--text-secondary); margin: 0 0 12px;">
+        Hero variant (homepage stats row)
+      </p>
+      <div style="display: flex; gap: 32px; margin-bottom: 32px;">
+        <StatBadge variant="hero" value="2.4K+" label="Projects">
+          <Fragment slot="icon">
+            <svg viewBox="0 0 24 24" style={iconStyle} fill="none" stroke="currentColor" stroke-width="1.5">
+              <path
+                d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </Fragment>
+        </StatBadge>
+        <StatBadge variant="hero" value="1.1K+" label="Builders">
+          <Fragment slot="icon">
+            <svg viewBox="0 0 24 24" style={iconStyle} fill="none" stroke="currentColor" stroke-width="1.5">
+              <path
+                d="M17 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 10a4 4 0 100-8 4 4 0 000 8zM22 20v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </Fragment>
+        </StatBadge>
+        <StatBadge variant="hero" value="8.7K+" label="Comments">
+          <Fragment slot="icon">
+            <svg viewBox="0 0 24 24" style={iconStyle} fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M21 11.5a8.5 8.5 0 01-8.5 8.5H4l2.4-3.6A8.5 8.5 0 1121 11.5z" stroke-linejoin="round" />
+            </svg>
+          </Fragment>
+        </StatBadge>
+      </div>
+
+      <p style="font-family: var(--font-body); font-size: 12px; color: var(--text-secondary); margin: 0 0 12px;">
+        Inline variant (card footer stats row)
+      </p>
+      <div style="display: flex; gap: 16px;">
+        <StatBadge variant="inline" value="302">
+          <Fragment slot="icon">
+            <svg viewBox="0 0 24 24" style={iconStyle} fill="none" stroke="currentColor" stroke-width="1.5">
+              <path
+                d="M12 2l2.9 6.5 7.1.6-5.4 4.7 1.6 7-6.2-3.8-6.2 3.8 1.6-7-5.4-4.7 7.1-.6z"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </Fragment>
+        </StatBadge>
+        <StatBadge variant="inline" value="71">
+          <Fragment slot="icon">
+            <svg viewBox="0 0 24 24" style={iconStyle} fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M21 11.5a8.5 8.5 0 01-8.5 8.5H4l2.4-3.6A8.5 8.5 0 1121 11.5z" stroke-linejoin="round" />
+            </svg>
+          </Fragment>
+        </StatBadge>
+      </div>
+    </section>
+  </div>
+</Layout>

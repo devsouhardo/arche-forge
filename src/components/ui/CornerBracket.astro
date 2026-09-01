@@ -1,0 +1,65 @@
+---
+interface Props {
+  size?: number;
+  class?: string;
+}
+
+const { size = 16, class: className } = Astro.props;
+---
+
+<div class:list={['corner-frame', className]} style={`--bracket-size: ${size}px`}>
+  <span class="corner corner-tl" aria-hidden="true"></span>
+  <span class="corner corner-tr" aria-hidden="true"></span>
+  <span class="corner corner-bl" aria-hidden="true"></span>
+  <span class="corner corner-br" aria-hidden="true"></span>
+  <div class="corner-frame-content">
+    <slot />
+  </div>
+</div>
+
+<style>
+  .corner-frame {
+    position: relative;
+    display: inline-block;
+    padding: 16px 20px;
+  }
+
+  .corner-frame-content {
+    position: relative;
+  }
+
+  .corner {
+    position: absolute;
+    width: var(--bracket-size);
+    height: var(--bracket-size);
+    border: 2px solid var(--accent);
+  }
+
+  .corner-tl {
+    top: 0;
+    left: 0;
+    border-right: none;
+    border-bottom: none;
+  }
+
+  .corner-tr {
+    top: 0;
+    right: 0;
+    border-left: none;
+    border-bottom: none;
+  }
+
+  .corner-bl {
+    bottom: 0;
+    left: 0;
+    border-right: none;
+    border-top: none;
+  }
+
+  .corner-br {
+    bottom: 0;
+    right: 0;
+    border-left: none;
+    border-top: none;
+  }
+</style>

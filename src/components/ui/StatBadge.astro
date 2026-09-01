@@ -1,0 +1,87 @@
+---
+interface Props {
+  value: string | number;
+  label?: string;
+  variant?: 'hero' | 'inline';
+  class?: string;
+}
+
+const { value, label, variant = 'hero', class: className } = Astro.props;
+---
+
+<div class:list={['stat-badge', `stat-badge-${variant}`, className]}>
+  <span class="stat-icon">
+    <slot name="icon" />
+  </span>
+  <span class="stat-text">
+    <span class="stat-value">{value}</span>
+    {label && <span class="stat-label">{label}</span>}
+  </span>
+</div>
+
+<style>
+  .stat-badge {
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--font-body);
+  }
+
+  .stat-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .stat-text {
+    display: flex;
+  }
+
+  /* Hero: icon + stacked bold value / uppercase label — homepage stats row */
+  .stat-badge-hero {
+    gap: 10px;
+  }
+
+  .stat-badge-hero .stat-icon {
+    color: var(--accent);
+    width: 20px;
+    height: 20px;
+  }
+
+  .stat-badge-hero .stat-text {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .stat-badge-hero .stat-value {
+    color: var(--text-primary);
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .stat-badge-hero .stat-label {
+    color: var(--text-secondary);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* Inline: icon + number, single line, muted — card footer stats row */
+  .stat-badge-inline {
+    gap: 5px;
+    color: var(--text-secondary);
+  }
+
+  .stat-badge-inline .stat-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  .stat-badge-inline .stat-value {
+    font-size: 13px;
+  }
+
+  .stat-badge-inline .stat-label {
+    display: none;
+  }
+</style>
