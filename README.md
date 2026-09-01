@@ -53,6 +53,23 @@ Dark-mode-only, pixel-art brand illustrations over a quiet monospace UI, one
 accent color. Full design system (colors, type, components) derived from the
 reference mockup: [`docs/design.md`](docs/design.md).
 
+## Deployment
+
+Live on Vercel, linked to this repo via the GitHub integration (team
+`sou-hardo`, project `arche-forge`): pushes to `main` deploy to production
+at **https://arche-forge-chi.vercel.app**, and every PR gets its own preview
+deployment automatically.
+
+Environment variables (`DATABASE_URL`, `NEON_AUTH_URL`) are confirmed set in
+the Vercel project — the production deployment serves real content and its
+sign-in action reaches the live Neon Auth service. `NEON_AUTH_JWKS_URL` and
+the 5 Cloudflare R2 vars (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
+`R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`) still need manual
+confirmation/setup in the Vercel dashboard (Project Settings → Environment
+Variables) — no code path exercises them yet (R2 isn't wired into the app),
+so this isn't blocking for M0, but set them before any issue that uploads to
+R2 ships.
+
 ## Where things stand
 
 Nothing is built yet — this repo currently holds the plan, not the app. The
