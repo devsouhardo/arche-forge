@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { actions } from 'astro:actions';
+import { useState } from 'react';
 
 interface BookmarkButtonProps {
   /** Project uuid — the bookmark target. */
@@ -76,16 +76,24 @@ export default function BookmarkButton({
         onClick={() => void onClick()}
       >
         <span className="bookmark-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill={bookmarked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.5}>
-            <path d="M6 3.5A1.5 1.5 0 0 1 7.5 2h9A1.5 1.5 0 0 1 18 3.5V22l-6-3.5L6 22V3.5Z" strokeLinejoin="round" />
+          <svg
+            viewBox="0 0 24 24"
+            fill={bookmarked ? 'currentColor' : 'none'}
+            stroke="currentColor"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          >
+            <path
+              d="M6 3.5A1.5 1.5 0 0 1 7.5 2h9A1.5 1.5 0 0 1 18 3.5V22l-6-3.5L6 22V3.5Z"
+              strokeLinejoin="round"
+            />
           </svg>
         </span>
         {!compact && <span>{bookmarked ? 'Bookmarked' : 'Bookmark'}</span>}
       </button>
       {message && (
         <span className="bookmark-message" role="status">
-          {message}{' '}
-          {!signedIn && <a href="/sign-in">Sign in</a>}
+          {message} {!signedIn && <a href="/sign-in">Sign in</a>}
         </span>
       )}
 

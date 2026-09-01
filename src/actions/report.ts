@@ -3,7 +3,7 @@ import { z } from 'astro/zod';
 import { eq } from 'drizzle-orm';
 
 import { db } from '../db/client';
-import { comments, projects, reportTargetTypeValues, reports } from '../db/schema';
+import { comments, projects, reports, reportTargetTypeValues } from '../db/schema';
 import { requireUser } from '../lib/auth';
 import { enforceRateLimit } from '../lib/rateLimit';
 
@@ -21,7 +21,10 @@ export const reportContent = defineAction({
   input: reportContentInput,
   handler: async (input, context) => {
     const user = await requireUser(context);
-    await enforceRateLimit('reportContent', context, { limit: REPORT_LIMIT, windowMs: REPORT_WINDOW_MS });
+    await enforceRateLimit('reportContent', context, {
+      limit: REPORT_LIMIT,
+      windowMs: REPORT_WINDOW_MS,
+    });
 
     const target =
       input.target_type === 'project'
@@ -60,7 +63,10 @@ export const reportContent = defineAction({
       });
 
     if (!report) {
-      throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'Content report could not be created' });
+      throw new ActionError({
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'Content report could not be created',
+      });
     }
 
     return report;

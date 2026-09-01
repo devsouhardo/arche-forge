@@ -9,8 +9,6 @@
  * a `tech_stack` entry or a linked tag name (`tags` joined via `project_tags`).
  */
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
-
-import Layout from '../../layouts/Layout.astro';
 import ProjectCard from '../../components/ProjectCard.astro';
 import { db } from '../../db/client';
 import {
@@ -18,10 +16,11 @@ import {
   comments,
   likes,
   projectStatusValues,
-  projectTags,
   projects,
+  projectTags,
   tags,
 } from '../../db/schema';
+import Layout from '../../layouts/Layout.astro';
 
 // This page is data-driven and must run per-request. The project is already
 // `output: 'server'`, so this is belt-and-braces against a future static flip.
@@ -98,10 +97,7 @@ let categories: string[] = [];
 let filterError = false;
 
 try {
-  const [{ value: countValue }] = await db
-    .select({ value: count() })
-    .from(projects)
-    .where(where);
+  const [{ value: countValue }] = await db.select({ value: count() }).from(projects).where(where);
   total = Number(countValue ?? 0);
 
   totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));

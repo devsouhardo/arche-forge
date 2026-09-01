@@ -32,7 +32,10 @@ export const postWipUpdate = defineAction({
     }
 
     if (project.ownerId.toLowerCase() !== user.id.toLowerCase()) {
-      throw new ActionError({ code: 'FORBIDDEN', message: 'Only the project owner can post WIP updates' });
+      throw new ActionError({
+        code: 'FORBIDDEN',
+        message: 'Only the project owner can post WIP updates',
+      });
     }
 
     const [update] = await db
@@ -51,7 +54,10 @@ export const postWipUpdate = defineAction({
       });
 
     if (!update) {
-      throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'WIP update could not be created' });
+      throw new ActionError({
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'WIP update could not be created',
+      });
     }
 
     return update;

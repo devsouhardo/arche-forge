@@ -1,4 +1,5 @@
 ---
+import { type ProjectStatus, STATUS_LABELS, statusBadgeStyle } from '../lib/projectStatus';
 /**
  * ProjectCard — the shared project tile used across every project-listing
  * surface (browse/filter, category pages, search results, homepage featured
@@ -12,9 +13,8 @@
  * data, never Drizzle rows, so any page can build the props however it queries.
  */
 import BookmarkButton from './islands/BookmarkButton.tsx';
-import { STATUS_LABELS, statusBadgeStyle, type ProjectStatus } from '../lib/projectStatus';
-import Tag from './ui/Tag.astro';
 import StatBadge from './ui/StatBadge.astro';
+import Tag from './ui/Tag.astro';
 
 export type { ProjectStatus };
 
@@ -78,7 +78,10 @@ const chipColor = CHIP_COLORS[hash % CHIP_COLORS.length];
 const initial = (title.trim()[0] ?? '?').toUpperCase();
 
 // A small, de-duplicated set of extra pills so the card layout stays compact.
-const extraPills = [...new Set([...tags, ...techStack].map((t) => t.trim()).filter(Boolean))].slice(0, 3);
+const extraPills = [...new Set([...tags, ...techStack].map((t) => t.trim()).filter(Boolean))].slice(
+  0,
+  3,
+);
 
 const iconStyle = 'width:100%;height:100%;';
 ---

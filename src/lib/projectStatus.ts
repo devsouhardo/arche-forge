@@ -29,7 +29,7 @@
  * Kept dependency-light (only the schema's value list) and pure so it stays
  * trivially unit-testable and usable from both `.astro` and `.tsx`.
  */
-import { projectStatusValues } from '../db/schema';
+import type { projectStatusValues } from '../db/schema';
 
 /** A project lifecycle status — one of the fixed `projectStatusValues`. */
 export type ProjectStatus = (typeof projectStatusValues)[number];

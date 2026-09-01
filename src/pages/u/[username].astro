@@ -4,12 +4,20 @@
  * private bookmarks tab for the signed-in owner of the profile.
  */
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-
-import ProjectCard from '../../components/ProjectCard.astro';
 import FollowButton from '../../components/islands/FollowButton.tsx';
-import Layout from '../../layouts/Layout.astro';
-import { bookmarks, comments, follows, likes, projectTags, profiles, projects, tags } from '../../db/schema';
+import ProjectCard from '../../components/ProjectCard.astro';
 import { db } from '../../db/client';
+import {
+  bookmarks,
+  comments,
+  follows,
+  likes,
+  profiles,
+  projects,
+  projectTags,
+  tags,
+} from '../../db/schema';
+import Layout from '../../layouts/Layout.astro';
 import type { ProjectStatus } from '../../lib/projectStatus';
 
 export const prerender = false;
@@ -117,7 +125,9 @@ try {
   profile = profileRow;
 
   if (profile) {
-    const isOwnProfile = Boolean(currentUser && currentUser.id.toLowerCase() === profile.userId.toLowerCase());
+    const isOwnProfile = Boolean(
+      currentUser && currentUser.id.toLowerCase() === profile.userId.toLowerCase(),
+    );
 
     const projectRows = await db
       .select(projectSelection)
@@ -153,7 +163,9 @@ if (!profile) {
   return Astro.rewrite('/404');
 }
 
-const isOwnProfile = Boolean(currentUser && currentUser.id.toLowerCase() === profile.userId.toLowerCase());
+const isOwnProfile = Boolean(
+  currentUser && currentUser.id.toLowerCase() === profile.userId.toLowerCase(),
+);
 const activeTab = isOwnProfile && requestedTab === 'bookmarks' ? 'bookmarks' : 'projects';
 const visibleProjects = activeTab === 'bookmarks' ? bookmarkedProjects : submittedProjects;
 const profilePath = `/u/${encodeURIComponent(profile.username)}`;

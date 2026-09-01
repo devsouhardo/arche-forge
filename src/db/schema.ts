@@ -1,17 +1,17 @@
 import { sql } from 'drizzle-orm';
 import {
-  pgTable,
-  uuid,
-  text,
-  varchar,
-  integer,
-  boolean,
-  timestamp,
-  jsonb,
-  primaryKey,
-  index,
-  check,
   type AnyPgColumn,
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+  varchar,
 } from 'drizzle-orm/pg-core';
 
 // `users` is owned by Neon Auth — not defined here. `profiles.userId` and every
@@ -152,7 +152,9 @@ export const testRequests = pgTable('test_requests', {
     .notNull()
     .references(() => projects.id, { onDelete: 'cascade' }),
   notes: text('notes'),
-  status: varchar('status', { length: 32, enum: testRequestStatusValues }).notNull().default('open'),
+  status: varchar('status', { length: 32, enum: testRequestStatusValues })
+    .notNull()
+    .default('open'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -178,7 +180,9 @@ export const reports = pgTable(
     status: varchar('status', { length: 32, enum: reportStatusValues }).notNull().default('open'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [targetTypeCheck('reports_target_type_check', table.targetType, reportTargetTypeValues)],
+  (table) => [
+    targetTypeCheck('reports_target_type_check', table.targetType, reportTargetTypeValues),
+  ],
 );
 
 // Backs src/lib/rateLimit.ts's fixed-window counter. A row per (key, window) rather than an

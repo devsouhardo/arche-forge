@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { actions } from 'astro:actions';
+import { useState } from 'react';
 
 export const PROJECT_STATUSES = ['released', 'beta', 'wip', 'seeking_testers'] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
@@ -120,14 +120,16 @@ export default function AdminModerationQueue({ initialReports }: Props) {
           <p className="eyebrow">MODERATION QUEUE</p>
           <h2 id="reports-heading">OPEN REPORTS</h2>
         </div>
-        <span className="queue-count" aria-label={`${reports.length} open reports`}>
+        <span className="queue-count" role="img" aria-label={`${reports.length} open reports`}>
           {reports.length}
         </span>
       </div>
 
       {reports.length === 0 ? (
         <div className="empty-state">
-          <p className="empty-mark" aria-hidden="true">✓</p>
+          <p className="empty-mark" aria-hidden="true">
+            ✓
+          </p>
           <p className="empty-title">NO OPEN REPORTS</p>
           <p className="empty-copy">The queue is clear. New community reports will appear here.</p>
         </div>
@@ -140,7 +142,9 @@ export default function AdminModerationQueue({ initialReports }: Props) {
                 <th scope="col">Reported target</th>
                 <th scope="col">Reason</th>
                 <th scope="col">Received</th>
-                <th scope="col" className="actions-heading">Actions</th>
+                <th scope="col" className="actions-heading">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -181,11 +185,18 @@ export default function AdminModerationQueue({ initialReports }: Props) {
                               disabled={pending !== null}
                               onChange={(event) => {
                                 const value = event.target.value as ProjectStatus;
-                                void flagProject(report, value, report.isFeatured, 'Project status updated.');
+                                void flagProject(
+                                  report,
+                                  value,
+                                  report.isFeatured,
+                                  'Project status updated.',
+                                );
                               }}
                             >
                               {PROJECT_STATUSES.map((status) => (
-                                <option value={status} key={status}>{STATUS_LABELS[status]}</option>
+                                <option value={status} key={status}>
+                                  {STATUS_LABELS[status]}
+                                </option>
                               ))}
                             </select>
                           </div>
@@ -198,7 +209,12 @@ export default function AdminModerationQueue({ initialReports }: Props) {
                                 // The current project model has no separate unpublished
                                 // status. WIP is the least destructive moderation flag;
                                 // removing it from featured also prevents promotion.
-                                void flagProject(report, 'wip', false, 'Project unpublished and unfeatured.');
+                                void flagProject(
+                                  report,
+                                  'wip',
+                                  false,
+                                  'Project unpublished and unfeatured.',
+                                );
                               }}
                             >
                               {flagPending ? 'SAVING…' : 'UNPUBLISH'}
@@ -212,7 +228,9 @@ export default function AdminModerationQueue({ initialReports }: Props) {
                                   report,
                                   projectStatus,
                                   !report.isFeatured,
-                                  report.isFeatured ? 'Project removed from featured.' : 'Project featured.',
+                                  report.isFeatured
+                                    ? 'Project removed from featured.'
+                                    : 'Project featured.',
                                 );
                               }}
                             >
@@ -229,7 +247,11 @@ export default function AdminModerationQueue({ initialReports }: Props) {
                       >
                         {resolvePending ? 'RESOLVING…' : 'RESOLVE REPORT'}
                       </button>
-                      {messages[report.id] && <p className="action-message" role="status">{messages[report.id]}</p>}
+                      {messages[report.id] && (
+                        <p className="action-message" role="status">
+                          {messages[report.id]}
+                        </p>
+                      )}
                     </td>
                   </tr>
                 );

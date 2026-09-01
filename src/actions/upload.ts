@@ -1,6 +1,6 @@
 import { ActionError, defineAction } from 'astro:actions';
-import { z } from 'astro/zod';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { z } from 'astro/zod';
 
 import { requireUser } from '../lib/auth';
 import { enforceRateLimit } from '../lib/rateLimit';
@@ -48,7 +48,10 @@ export const uploadImage = defineAction({
   input: uploadInput,
   handler: async ({ file }, context) => {
     await requireUser(context);
-    await enforceRateLimit('uploadImage', context, { limit: UPLOAD_LIMIT, windowMs: UPLOAD_WINDOW_MS });
+    await enforceRateLimit('uploadImage', context, {
+      limit: UPLOAD_LIMIT,
+      windowMs: UPLOAD_WINDOW_MS,
+    });
 
     const { accountId, accessKeyId, secretAccessKey, bucket, publicUrl } = requiredR2Config();
     const contentType = file.type.toLowerCase();

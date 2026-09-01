@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { actions, isInputError } from 'astro:actions';
+import { useState } from 'react';
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // keep in sync with actions/upload.ts
 
@@ -17,7 +17,11 @@ type FieldErrors = Record<string, string>;
  * upload path; the resulting URL is then submitted along with the rest of the
  * profile via `actions.updateProfile`.
  */
-export default function ProfileForm({ initialUsername, initialBio, initialAvatarUrl }: ProfileFormProps) {
+export default function ProfileForm({
+  initialUsername,
+  initialBio,
+  initialAvatarUrl,
+}: ProfileFormProps) {
   const [username, setUsername] = useState(initialUsername);
   const [bio, setBio] = useState(initialBio);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
@@ -137,7 +141,9 @@ export default function ProfileForm({ initialUsername, initialBio, initialAvatar
             maxLength={32}
             onChange={(e) => setUsername(e.target.value)}
           />
-          <p className="pf-hint">3-32 characters: lowercase letters, numbers, hyphens, underscores.</p>
+          <p className="pf-hint">
+            3-32 characters: lowercase letters, numbers, hyphens, underscores.
+          </p>
           {fieldErrors.username && <p className="pf-error">{fieldErrors.username}</p>}
         </div>
 

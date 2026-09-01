@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { actions, isInputError } from 'astro:actions';
+import { useState } from 'react';
 
 interface WipUpdateFormProps {
   /** UUID of the WIP project whose progress feed receives the update. */
@@ -83,7 +83,9 @@ export default function WipUpdateForm({ projectId }: WipUpdateFormProps) {
           <p className="wuf-kicker">PROJECT OWNER</p>
           <h2>POST PROGRESS UPDATE</h2>
         </div>
-        <span className="wuf-mark" aria-hidden="true">+</span>
+        <span className="wuf-mark" aria-hidden="true">
+          +
+        </span>
       </div>
 
       <div className="wuf-fields">

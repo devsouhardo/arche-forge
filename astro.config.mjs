@@ -1,12 +1,11 @@
 // @ts-check
 import 'dotenv/config';
 
-import { defineConfig } from 'astro/config';
-
-import { neon } from '@neondatabase/serverless';
-import vercel from '@astrojs/vercel';
 import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
+import vercel from '@astrojs/vercel';
+import { neon } from '@neondatabase/serverless';
+import { defineConfig } from 'astro/config';
 import { CATEGORIES } from './src/lib/categories';
 
 const site = 'https://arche-forge-chi.vercel.app';
@@ -56,11 +55,7 @@ export default defineConfig({
   output: 'server',
   trailingSlash: 'never',
   adapter: vercel(),
-  integrations: [
-    react(),
-    projectSitemapPages,
-    sitemap({ customPages: customSitemapPages }),
-  ],
+  integrations: [react(), projectSitemapPages, sitemap({ customPages: customSitemapPages })],
   security: {
     // Leave room for multipart overhead while allowing the action's 5 MB image limit.
     actionBodySizeLimit: 6 * 1024 * 1024,

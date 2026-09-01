@@ -16,9 +16,17 @@ import { count, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import ProjectCard from '../../components/ProjectCard.astro';
 import { db } from '../../db/client';
-import { bookmarks, comments, likes, projectStatusValues, projectTags, projects, tags } from '../../db/schema';
-import { categoryFromSlug, slugify } from '../../lib/categories';
+import {
+  bookmarks,
+  comments,
+  likes,
+  type projectStatusValues,
+  projects,
+  projectTags,
+  tags,
+} from '../../db/schema';
 import Layout from '../../layouts/Layout.astro';
+import { categoryFromSlug, slugify } from '../../lib/categories';
 
 // Data-driven and filtered per-request; also belt-and-braces against a future
 // static flip (the project is already `output: 'server'`).

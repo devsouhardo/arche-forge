@@ -3,7 +3,7 @@ import { z } from 'astro/zod';
 import { sql } from 'drizzle-orm';
 
 import { dbTx } from '../db/client';
-import { projectTags, projects, projectStatusValues, tags } from '../db/schema';
+import { projectStatusValues, projects, projectTags, tags } from '../db/schema';
 import { requireUser } from '../lib/auth';
 import { recomputeReputation } from '../lib/reputation-recompute';
 import { slugify } from '../lib/slugify';

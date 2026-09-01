@@ -3,7 +3,7 @@ import { z } from 'astro/zod';
 import { eq } from 'drizzle-orm';
 
 import { db, dbTx } from '../db/client';
-import { commentTargetTypeValues, comments } from '../db/schema';
+import { comments, commentTargetTypeValues } from '../db/schema';
 import { isAdmin, requireUser } from '../lib/auth';
 import { enforceRateLimit } from '../lib/rateLimit';
 import { recomputeReputation } from '../lib/reputation-recompute';
@@ -26,7 +26,10 @@ export const postComment = defineAction({
   input: postCommentInput,
   handler: async (input, context) => {
     const user = await requireUser(context);
-    await enforceRateLimit('postComment', context, { limit: POST_COMMENT_LIMIT, windowMs: POST_COMMENT_WINDOW_MS });
+    await enforceRateLimit('postComment', context, {
+      limit: POST_COMMENT_LIMIT,
+      windowMs: POST_COMMENT_WINDOW_MS,
+    });
 
     return await dbTx.transaction(async (tx) => {
       const [comment] = await tx
@@ -47,7 +50,10 @@ export const postComment = defineAction({
         });
 
       if (!comment) {
-        throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'Comment could not be created' });
+        throw new ActionError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: 'Comment could not be created',
+        });
       }
 
       await recomputeReputation(user.id, tx);
@@ -80,7 +86,10 @@ export const deleteComment = defineAction({
       });
     }
 
-    const deleted = await db.delete(comments).where(eq(comments.id, id)).returning({ id: comments.id });
+    const deleted = await db
+      .delete(comments)
+      .where(eq(comments.id, id))
+      .returning({ id: comments.id });
     if (deleted.length === 0) {
       throw new ActionError({ code: 'NOT_FOUND', message: 'Comment not found' });
     }

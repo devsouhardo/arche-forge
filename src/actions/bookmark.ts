@@ -25,7 +25,10 @@ export const toggleBookmark = defineAction({
 
     let bookmarked = inserted.length > 0;
     if (!bookmarked) {
-      const deleted = await db.delete(bookmarks).where(target).returning({ userId: bookmarks.userId });
+      const deleted = await db
+        .delete(bookmarks)
+        .where(target)
+        .returning({ userId: bookmarks.userId });
       bookmarked = deleted.length === 0;
     }
 

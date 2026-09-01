@@ -19,19 +19,18 @@
  *                          the page never throws a 500
  */
 import { eq, inArray, sql } from 'drizzle-orm';
-
-import Layout from '../layouts/Layout.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import { db } from '../db/client';
 import {
   bookmarks,
   comments,
   likes,
-  projectStatusValues,
-  projectTags,
+  type projectStatusValues,
   projects,
+  projectTags,
   tags,
 } from '../db/schema';
+import Layout from '../layouts/Layout.astro';
 
 // Data-driven, must run per-request (also guards against a future static flip).
 export const prerender = false;

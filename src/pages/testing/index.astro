@@ -13,12 +13,11 @@
  * the house pattern in `src/pages/projects/index.astro`.
  */
 import { desc, eq } from 'drizzle-orm';
-
-import Layout from '../../layouts/Layout.astro';
 import Card from '../../components/ui/Card.astro';
 import Tag from '../../components/ui/Tag.astro';
 import { db } from '../../db/client';
 import { projects, testRequests } from '../../db/schema';
+import Layout from '../../layouts/Layout.astro';
 
 // Data-driven and must run per-request. The project is already
 // `output: 'server'`; this is belt-and-braces against a future static flip.

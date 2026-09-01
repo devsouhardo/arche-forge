@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { actions, isInputError } from 'astro:actions';
+import { useState } from 'react';
 
 /**
  * Small report affordance reusable by project and comment surfaces.
@@ -74,7 +74,13 @@ export default function ReportButton({ targetType, targetId }: ReportButtonProps
           setMessage(null);
         }}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        >
           <path d="M12 3 3.5 20h17L12 3Z" strokeLinejoin="round" />
           <path d="M12 9v5M12 17v.1" strokeLinecap="round" />
         </svg>
@@ -95,12 +101,21 @@ export default function ReportButton({ targetType, targetId }: ReportButtonProps
             onChange={(event) => setReason(event.target.value)}
             placeholder="Describe the issue…"
           />
-          {message && <p className="report-message" role="status">{message}</p>}
+          {message && (
+            <p className="report-message" role="status">
+              {message}
+            </p>
+          )}
           <div className="report-actions">
             <button type="button" className="report-cancel" onClick={() => setOpen(false)}>
               Cancel
             </button>
-            <button type="button" className="report-submit" disabled={submitting} onClick={() => void submit()}>
+            <button
+              type="button"
+              className="report-submit"
+              disabled={submitting}
+              onClick={() => void submit()}
+            >
               {submitting ? 'Sending…' : 'Submit Report'}
             </button>
           </div>

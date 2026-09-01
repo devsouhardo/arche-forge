@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { actions } from 'astro:actions';
+import { useState } from 'react';
 
 interface FollowButtonProps {
   /** Profile/user uuid to follow. */
@@ -79,7 +79,13 @@ export default function FollowButton({
         onClick={() => void onClick()}
       >
         <span className="follow-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          >
             <circle cx="9" cy="7" r="3" />
             <path d="M3 21v-1a6 6 0 0 1 12 0v1M19 8v6M22 11h-6" strokeLinecap="round" />
           </svg>
@@ -88,8 +94,7 @@ export default function FollowButton({
       </button>
       {message && (
         <span className="follow-message" role="status">
-          {message}{' '}
-          {!signedIn && <a href="/sign-in">Sign in</a>}
+          {message} {!signedIn && <a href="/sign-in">Sign in</a>}
         </span>
       )}
 
