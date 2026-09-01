@@ -1,6 +1,7 @@
 ---
 import { and, desc, eq, sql } from 'drizzle-orm';
 
+import BookmarkButton from '../../components/islands/BookmarkButton.tsx';
 import CommentThread from '../../components/islands/CommentThread.tsx';
 import type { CommentItem } from '../../components/islands/CommentThread.tsx';
 import LikeButton from '../../components/islands/LikeButton.tsx';
@@ -9,7 +10,7 @@ import TrackedExternalLink from '../../components/islands/TrackedExternalLink';
 import StatBadge from '../../components/ui/StatBadge.astro';
 import Tag from '../../components/ui/Tag.astro';
 import { db } from '../../db/client';
-import { comments, likes, profiles, projects } from '../../db/schema';
+import { bookmarks, comments, likes, profiles, projects } from '../../db/schema';
 import Layout from '../../layouts/Layout.astro';
 import { STATUS_LABELS, statusBadgeStyle } from '../../lib/projectStatus';
 
@@ -31,6 +32,7 @@ let project: typeof projects.$inferSelect | undefined;
 let initialComments: CommentItem[] = [];
 let initialLikeCount = 0;
 let initialLiked = false;
+let initialBookmarked = false;
 let currentUserName: string | null = null;
 
 try {
@@ -92,6 +94,13 @@ try {
         )
         .limit(1);
       initialLiked = Boolean(mine);
+
+      const [bookmark] = await db
+        .select({ projectId: bookmarks.projectId })
+        .from(bookmarks)
+        .where(and(eq(bookmarks.userId, currentUser.id), eq(bookmarks.projectId, projectId)))
+        .limit(1);
+      initialBookmarked = Boolean(bookmark);
 
       const [profile] = await db
         .select({ username: profiles.username })
@@ -272,12 +281,20 @@ const jsonLd = serializeJsonLd({
         initialLiked={initialLiked}
         signedIn={Boolean(currentUser)}
       />
+
+      <BookmarkButton
+        client:load
+        projectId={project.id}
+        initialBookmarked={initialBookmarked}
+        signedIn={Boolean(currentUser)}
+      />
     </div>
 
     <section class="detail-section">
       <CommentThread
         client:load
-        projectId={project.id}
+        targetType="project"
+        targetId={project.id}
         currentUserId={currentUser?.id ?? null}
         currentUserName={currentUserName}
         initialComments={initialComments}

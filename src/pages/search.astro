@@ -24,6 +24,7 @@ import Layout from '../layouts/Layout.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import { db } from '../db/client';
 import {
+  bookmarks,
   comments,
   likes,
   projectStatusValues,
@@ -34,6 +35,8 @@ import {
 
 // Data-driven, must run per-request (also guards against a future static flip).
 export const prerender = false;
+
+const currentUser = Astro.locals.user;
 
 // Defensive upper bound on the result set — ranking/pagination are out of scope
 // for this issue, but an unbounded query is still a bad idea.
@@ -65,6 +68,7 @@ let results: Array<{
   externalUrl: string | null;
   likeCount: number;
   commentCount: number;
+  initialBookmarked: boolean;
   tags: string[];
 }> = [];
 
@@ -89,6 +93,13 @@ if (hasQuery) {
           select count(*)::int from ${comments}
           where ${comments.targetType} = 'project' and ${comments.targetId} = ${projects.id}
         )`,
+        initialBookmarked: currentUser
+          ? sql<boolean>`exists (
+              select 1 from ${bookmarks}
+              where ${bookmarks.userId} = ${currentUser.id}
+                and ${bookmarks.projectId} = ${projects.id}
+            )`
+          : sql<boolean>`false`,
       })
       .from(projects)
       .where(
@@ -126,6 +137,7 @@ if (hasQuery) {
       ...row,
       likeCount: Number(row.likeCount ?? 0),
       commentCount: Number(row.commentCount ?? 0),
+      initialBookmarked: Boolean(row.initialBookmarked),
       tags: tagsByProject.get(row.id) ?? [],
     }));
   } catch (error) {
@@ -171,6 +183,7 @@ const showEmpty = hasQuery && results.length === 0; // covers no-match AND the n
         <div class="grid">
           {results.map((project) => (
             <ProjectCard
+              projectId={project.id}
               slug={project.slug}
               title={project.title}
               description={project.description}
@@ -182,6 +195,8 @@ const showEmpty = hasQuery && results.length === 0; // covers no-match AND the n
               externalUrl={project.externalUrl}
               likeCount={project.likeCount}
               commentCount={project.commentCount}
+              initialBookmarked={project.initialBookmarked}
+              signedIn={Boolean(currentUser)}
             />
           ))}
         </div>

@@ -1,0 +1,425 @@
+---
+import { and, desc, eq, inArray } from 'drizzle-orm';
+
+import CommentThread from '../../components/islands/CommentThread.tsx';
+import type { CommentItem } from '../../components/islands/CommentThread.tsx';
+import Tag from '../../components/ui/Tag.astro';
+import { comments, profiles, projects, wipUpdates } from '../../db/schema';
+import { db } from '../../db/client';
+import Layout from '../../layouts/Layout.astro';
+
+// This page reads the project and its progress feed on every request.
+export const prerender = false;
+
+const { slug } = Astro.params;
+
+if (!slug) {
+  return Astro.rewrite('/404');
+}
+
+const currentUser = Astro.locals.user;
+
+let project: typeof projects.$inferSelect | undefined;
+let updates: Array<typeof wipUpdates.$inferSelect> = [];
+const commentsByUpdate = new Map<string, CommentItem[]>();
+let currentUserName: string | null = null;
+let loadError = false;
+
+try {
+  [project] = await db.select().from(projects).where(eq(projects.slug, slug)).limit(1);
+
+  if (project) {
+    // The feed is the project's version history. Keep the ordering in the
+    // database query so pagination or a future feed consumer cannot reorder it
+    // accidentally in the template.
+    updates = await db
+      .select()
+      .from(wipUpdates)
+      .where(eq(wipUpdates.projectId, project.id))
+      .orderBy(desc(wipUpdates.createdAt), desc(wipUpdates.id));
+
+    if (updates.length > 0) {
+      const updateIds = updates.map((update) => update.id);
+      const commentRows = await db
+        .select({
+          id: comments.id,
+          authorId: comments.authorId,
+          targetId: comments.targetId,
+          body: comments.body,
+          createdAt: comments.createdAt,
+          username: profiles.username,
+          avatarUrl: profiles.avatarUrl,
+        })
+        .from(comments)
+        .leftJoin(profiles, eq(profiles.userId, comments.authorId))
+        .where(and(eq(comments.targetType, 'wip_update'), inArray(comments.targetId, updateIds)))
+        .orderBy(desc(comments.createdAt));
+
+      // Group by target id before hydrating any islands. Each island receives
+      // only its update's comments, which keeps threads independent in the UI
+      // as well as in the postComment target payload.
+      for (const comment of commentRows) {
+        const updateComments = commentsByUpdate.get(comment.targetId) ?? [];
+        updateComments.push({
+          id: comment.id,
+          authorId: comment.authorId,
+          authorName: comment.username ?? `${comment.authorId.slice(0, 8)}…`,
+          avatarUrl: comment.avatarUrl,
+          body: comment.body,
+          createdAt: comment.createdAt.toISOString(),
+        });
+        commentsByUpdate.set(comment.targetId, updateComments);
+      }
+    }
+
+    if (currentUser) {
+      const [profile] = await db
+        .select({ username: profiles.username })
+        .from(profiles)
+        .where(eq(profiles.userId, currentUser.id))
+        .limit(1);
+      currentUserName = profile?.username ?? `${currentUser.id.slice(0, 8)}…`;
+    }
+  }
+} catch (error) {
+  console.error('[wip/[slug]] query failed', error);
+  loadError = true;
+}
+
+if (!project) {
+  return Astro.rewrite('/404');
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  released: 'RELEASED',
+  beta: 'BETA',
+  wip: 'WIP',
+  seeking_testers: 'SEEKING TESTERS',
+};
+
+const screenshots: string[] = Array.isArray(project.screenshots)
+  ? (project.screenshots as unknown[]).filter((s): s is string => typeof s === 'string')
+  : [];
+const ogImage = project.logoUrl ?? screenshots[0] ?? new URL('/favicon.svg', Astro.url.origin).href;
+const canonicalUrl = new URL(`/wip/${project.slug}`, Astro.url.origin).href;
+const metaDescription =
+  project.description.length > 155
+    ? `${project.description.slice(0, 152).trimEnd()}…`
+    : project.description;
+const pageTitle = `${project.title} WIP · Arche Forge`;
+const statusLabel = STATUS_LABELS[project.status] ?? project.status.toUpperCase();
+
+function formatDate(date: Date): string {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date);
+}
+---
+
+<Layout title={pageTitle} activeLink="UNFINISHED">
+  <Fragment slot="head">
+    <meta name="description" content={metaDescription} />
+    <meta name="robots" content="index,follow" />
+    <link rel="canonical" href={canonicalUrl} />
+    <meta property="og:title" content={`${project.title} WIP`} />
+    <meta property="og:description" content={metaDescription} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImage} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={`${project.title} WIP`} />
+    <meta name="twitter:description" content={metaDescription} />
+    <meta name="twitter:image" content={ogImage} />
+  </Fragment>
+
+  <article class="wip-detail">
+    <a class="back-link" href={`/projects/${project.slug}`}>&larr; PROJECT DETAILS</a>
+
+    <header class="project-summary">
+      {
+        project.logoUrl && (
+          <img class="project-logo" src={project.logoUrl} alt={`${project.title} logo`} width="72" height="72" />
+        )
+      }
+      <div class="summary-content">
+        <div class="summary-heading">
+          <h1>{project.title}</h1>
+          <div class="meta-row">
+            <span class="status-badge" data-status={project.status}>{statusLabel}</span>
+            <Tag>{project.category}</Tag>
+          </div>
+        </div>
+        <p class="summary-description">{project.description}</p>
+        {
+          project.externalUrl && (
+            <a class="project-link" href={project.externalUrl} target="_blank" rel="noreferrer">
+              VISIT PROJECT &rarr;
+            </a>
+          )
+        }
+      </div>
+    </header>
+
+    <section class="updates-section" aria-labelledby="updates-heading">
+      <header class="updates-heading-row">
+        <h2 id="updates-heading">PROGRESS UPDATES</h2>
+        <span class="updates-count">{updates.length} update{updates.length === 1 ? '' : 's'}</span>
+      </header>
+
+      {
+        loadError && updates.length === 0 ? (
+          <p class="notice">Could not load progress updates right now. Try again shortly.</p>
+        ) : updates.length === 0 ? (
+          <p class="notice">No progress updates yet. Check back soon.</p>
+        ) : (
+          <ol class="updates-list">
+            {
+              updates.map((update) => (
+                <li>
+                  <article class="update-card" id={`update-${update.id}`}>
+                    <header class="update-header">
+                      <span class="stage-badge">{update.progressStage}</span>
+                      <time datetime={update.createdAt.toISOString()}>{formatDate(update.createdAt)}</time>
+                    </header>
+                    <p class="update-body">{update.body}</p>
+                    <div class="update-thread">
+                      <CommentThread
+                        client:load
+                        targetType="wip_update"
+                        targetId={update.id}
+                        currentUserId={currentUser?.id ?? null}
+                        currentUserName={currentUserName}
+                        initialComments={commentsByUpdate.get(update.id) ?? []}
+                      />
+                    </div>
+                  </article>
+                </li>
+              ))
+            }
+          </ol>
+        )
+      }
+    </section>
+  </article>
+</Layout>
+
+<style>
+  .wip-detail {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 56px 32px 96px;
+  }
+
+  .back-link {
+    display: inline-block;
+    margin-bottom: 32px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-family: var(--font-body);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+  }
+
+  .back-link:hover,
+  .project-link:hover {
+    color: var(--accent-hover);
+  }
+
+  .project-summary {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+  }
+
+  .project-logo {
+    width: 72px;
+    height: 72px;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  .summary-content {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .summary-heading h1 {
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    font-size: 26px;
+    line-height: 1.4;
+    margin: 0;
+  }
+
+  .meta-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .status-badge,
+  .stage-badge {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--text-secondary);
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    line-height: 1.4;
+    padding: 3px 8px;
+    text-transform: uppercase;
+  }
+
+  .status-badge[data-status='released'] {
+    border-color: #4a9d5b;
+    color: #6fce82;
+  }
+
+  .status-badge[data-status='beta'] {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .status-badge[data-status='seeking_testers'] {
+    border-color: #c9a13b;
+    color: #e0be5c;
+  }
+
+  .summary-description {
+    margin: 28px 0 0;
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+  }
+
+  .project-link {
+    display: inline-block;
+    margin-top: 20px;
+    color: var(--accent);
+    font-family: var(--font-body);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-decoration: none;
+  }
+
+  .updates-section {
+    margin-top: 52px;
+  }
+
+  .updates-heading-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .updates-heading-row h2 {
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    margin: 0;
+  }
+
+  .updates-count {
+    color: var(--text-secondary);
+    font-family: var(--font-body);
+    font-size: 12px;
+  }
+
+  .updates-list {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .update-card {
+    padding: 24px;
+    background: var(--surface);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+  }
+
+  .update-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .stage-badge {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .update-header time {
+    color: var(--text-secondary);
+    font-family: var(--font-body);
+    font-size: 12px;
+  }
+
+  .update-body {
+    margin: 20px 0 0;
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .update-thread {
+    margin-top: 28px;
+    padding-top: 24px;
+    border-top: 1px dotted var(--surface-border);
+  }
+
+  .notice {
+    margin: 0;
+    padding: 24px;
+    color: var(--text-secondary);
+    background: var(--surface);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+    font-family: var(--font-body);
+    font-size: 14px;
+  }
+
+  @media (max-width: 640px) {
+    .wip-detail {
+      padding: 40px 20px 72px;
+    }
+
+    .summary-heading h1 {
+      font-size: 20px;
+    }
+
+    .project-summary {
+      gap: 14px;
+    }
+
+    .project-logo {
+      width: 56px;
+      height: 56px;
+    }
+
+    .update-card {
+      padding: 18px;
+    }
+  }
+</style>

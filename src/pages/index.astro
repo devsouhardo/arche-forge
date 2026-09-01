@@ -30,7 +30,7 @@ import Button from '../components/ui/Button.astro';
 import CornerBracket from '../components/ui/CornerBracket.astro';
 import StatBadge from '../components/ui/StatBadge.astro';
 import { db } from '../db/client';
-import { comments, likes, profiles, projectStatusValues, projects } from '../db/schema';
+import { bookmarks, comments, likes, profiles, projectStatusValues, projects } from '../db/schema';
 
 // Data-driven; must run per-request. The project is already `output: 'server'`,
 // this is belt-and-braces against a future static flip (mirrors /projects).
@@ -61,6 +61,7 @@ type FeaturedProject = {
   externalUrl: string | null;
   likeCount: number;
   commentCount: number;
+  initialBookmarked: boolean;
 };
 
 let stats: { projects: number | null; builders: number | null; comments: number | null } = {
@@ -90,6 +91,13 @@ try {
       select count(*)::int from ${comments}
       where ${comments.targetType} = 'project' and ${comments.targetId} = ${projects.id}
     )`,
+    initialBookmarked: user
+      ? sql<boolean>`exists (
+          select 1 from ${bookmarks}
+          where ${bookmarks.userId} = ${user.id}
+            and ${bookmarks.projectId} = ${projects.id}
+        )`
+      : sql<boolean>`false`,
   };
 
   const [
@@ -129,6 +137,7 @@ try {
     ...row,
     likeCount: Number(row.likeCount ?? 0),
     commentCount: Number(row.commentCount ?? 0),
+    initialBookmarked: Boolean(row.initialBookmarked),
   }));
 } catch (error) {
   console.error('[index] homepage query failed', error);
@@ -298,6 +307,7 @@ function formatStat(value: number | null): string {
           <div class="featured-grid">
             {featured.map((project) => (
               <ProjectCard
+                projectId={project.id}
                 slug={project.slug}
                 title={project.title}
                 description={project.description}
@@ -308,6 +318,8 @@ function formatStat(value: number | null): string {
                 externalUrl={project.externalUrl}
                 likeCount={project.likeCount}
                 commentCount={project.commentCount}
+                initialBookmarked={project.initialBookmarked}
+                signedIn={Boolean(user)}
               />
             ))}
           </div>

@@ -4,7 +4,7 @@ import { actions, isInputError } from 'astro:actions';
 /**
  * CommentThread island (issue #18).
  *
- * Lists the existing comments for a project and — for signed-in users — a post
+ * Lists the existing comments for a target and — for signed-in users — a post
  * form wired to `actions.postComment`. A freshly posted comment is appended to
  * local state from the action's return value, so it shows up WITHOUT a full page
  * reload. Each comment the signed-in user authored gets a delete affordance
@@ -33,8 +33,12 @@ export interface CommentItem {
 }
 
 interface CommentThreadProps {
-  /** Project uuid — the comment target (`target_type: 'project'`). */
-  projectId: string;
+  /** Polymorphic comment target type. Defaults to a project for M2 callers. */
+  targetType?: 'project' | 'wip_update';
+  /** UUID of the comment target. */
+  targetId?: string;
+  /** Legacy project-thread alias; prefer `targetId` for new callers. */
+  projectId?: string;
   /** Signed-in user's id, or null when signed out. Drives the delete affordance. */
   currentUserId: string | null;
   /** Signed-in user's resolved display name, for optimistic append of new comments. */
@@ -60,11 +64,19 @@ function initialOf(name: string): string {
 }
 
 export default function CommentThread({
+  targetType = 'project',
+  targetId,
   projectId,
   currentUserId,
   currentUserName,
   initialComments,
 }: CommentThreadProps) {
+  const commentTargetId = targetId ?? projectId;
+
+  if (!commentTargetId) {
+    throw new Error('CommentThread requires a targetId');
+  }
+
   const [comments, setComments] = useState<CommentItem[]>(initialComments);
   const [draft, setDraft] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -88,8 +100,8 @@ export default function CommentThread({
 
     try {
       const { data, error } = await actions.postComment({
-        target_type: 'project',
-        target_id: projectId,
+        target_type: targetType,
+        target_id: commentTargetId,
         body,
       });
 

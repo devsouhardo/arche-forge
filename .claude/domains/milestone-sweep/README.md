@@ -22,9 +22,11 @@ off newly-unblocked issues) → repeat until the milestone has zero open issues.
 
 ## Current focus
 M0 is fully closed (6/6). M1 has 10 issues merged; remaining M1/M2/M3 issues are mostly
-frontend pages blocked on earlier frontend work. Cross-milestone unblocked backend issues
-(#28, #32, #35) were swept out of order across M4/M5/M6 on user request — worth periodically
-re-scanning *all* open issues (not just the current milestone) for anything unblocked.
+frontend pages blocked on earlier frontend work. M5 (Reputation & Admin) is now 3/4 closed
+(#28-dependent #31, #32-dependent #33 both landed) — only #34 (admin dashboard page, depends
+on #33) remains. Cross-milestone unblocked backend issues keep landing out of milestone order
+on user request — worth periodically re-scanning *all* open issues (not just the current
+milestone) for anything unblocked.
 
 ## Backlog
 - [ ] Continue sweeping M1's remaining open issues (or re-scan across all milestones for
@@ -44,6 +46,15 @@ re-scanning *all* open issues (not just the current milestone) for anything unbl
 - [ ] Worth a `doc` on the coordinator-session-scoped MCP connector issue (a connector can go
   stale in the coordinator's own session while a freshly-dispatched worker session picks up a
   working, and possibly differently-scoped, connection) if it recurs on another sweep.
+- [ ] `dispatch_capability_invalid` rejections on `worker_done` have now shown up twice with
+  different causes: once from a genuine app-restart PTY duplication (needed manual
+  abandon-and-settle recovery), once with the dispatch still provably live per `worker-show`
+  (the worker's own retry a few seconds later succeeded on its own, no intervention needed).
+  Check `worker-show --dispatch <id>` before assuming manual recovery is required. Promote to
+  a `doc` if a third instance clarifies the actual root cause.
+- [ ] Every delivery returned by `check`/`check --wait`/`check --ack` needs its own explicit
+  `--ack`, even one that arrives attached to a *different* call's response (e.g. riding in on
+  an `--ack <prior_id>` call) — otherwise it replays on the next wait.
 
 ## Evidence & analysis
 (none yet — first real run's findings are below in the Timeline; promote to a `doc` if a
@@ -133,3 +144,21 @@ been scope creep. All three landed real Verify Evidence (Neon queries, SSR outpu
 concurrent-load check for #35's atomic view_count) with green Vercel checks and merged
 clean — no `src/actions/index.ts` conflicts this run since each merge fast-forwarded before
 the next dispatch. All branches deleted, issues closed. PR #57, #61, #62 (all merged).
+2026-09-01 | swept two more unblocked M5 issues (#31 reputation recompute, #33 admin actions
++ auth guard), one codex worker reused across both. Hit the documented Orca dispatch-identity
+desync again on #31: `worker_done` was rejected as `dispatch_capability_invalid` even though
+the terminal was never actually stale this time — `worker-show`/`dispatch-show` proved the
+dispatch was still live and correctly bound to the sending terminal, so the rejection looked
+like a one-off pane-identity glitch rather than the earlier "app restart duplicated the PTY"
+case. Didn't intervene: the worker itself noticed the rejection, said so out loud in its
+transcript, re-resolved its runtime identity, and resent `worker_done` a few seconds later —
+this retry was accepted cleanly and the dispatch/task both settled to `completed`. Lesson:
+this failure mode doesn't always need manual recovery (abandon + manually settle) — check
+`worker-show` first; if the dispatch is still live, a short wait can let the worker's own
+retry resolve it. Also had to manually re-ack a replayed delivery for #31 that got returned
+again on the next `check --wait` (never explicitly acked the batch that arrived attached to
+an earlier `--ack` call's response) — a reminder that every returned delivery needs its own
+explicit ack, even one that rode in on another command's response. Both PRs had real Verify
+Evidence (Neon smoke checks: reputation scores before/after, non-admin FORBIDDEN rejections)
+with green checks, no merge conflicts (sequential fast-forwards). Branches deleted, issues
+closed. PR #65, #66 (both merged).
