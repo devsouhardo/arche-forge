@@ -1,0 +1,147 @@
+import 'dotenv/config';
+
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+import type { APIContext } from 'astro';
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  name: string;
+  emailVerified: boolean;
+}
+
+const SESSION_COOKIE = 'session';
+
+const authBaseUrl = () => {
+  const url = process.env.NEON_AUTH_URL;
+  if (!url) throw new Error('NEON_AUTH_URL is not set');
+  return url.replace(/\/$/, '');
+};
+
+let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
+
+const getJwks = () => {
+  if (!jwks) {
+    const jwksUrl = process.env.NEON_AUTH_JWKS_URL;
+    if (!jwksUrl) throw new Error('NEON_AUTH_JWKS_URL is not set');
+    jwks = createRemoteJWKSet(new URL(jwksUrl));
+  }
+  return jwks;
+};
+
+async function neonAuthFetch(path: string, init: RequestInit & { origin: string }) {
+  const { origin, ...rest } = init;
+  return fetch(`${authBaseUrl()}${path}`, {
+    ...rest,
+    headers: { 'Content-Type': 'application/json', Origin: origin, ...rest.headers },
+  });
+}
+
+function userFromJwtPayload(payload: Record<string, unknown>): SessionUser {
+  return {
+    id: String(payload.sub ?? payload.id),
+    email: String(payload.email),
+    name: String(payload.name ?? ''),
+    emailVerified: Boolean(payload.emailVerified),
+  };
+}
+
+/**
+ * Neon Auth's session cookie lives on the auth server's own origin, so it can't
+ * be read directly on our server. Instead, after sign-up/sign-in we exchange it
+ * for a short-lived JWT (Neon Auth's JWT plugin) and store that JWT as our own
+ * app-domain cookie, verified locally on every request via NEON_AUTH_JWKS_URL —
+ * no round trip to the auth server needed to read a session.
+ */
+async function exchangeForJwt(remoteSessionCookie: string): Promise<string> {
+  const res = await neonAuthFetch('/token', {
+    method: 'GET',
+    origin: new URL(authBaseUrl()).origin,
+    headers: { Cookie: remoteSessionCookie },
+  });
+  if (!res.ok) throw new Error(`Failed to exchange session for JWT (${res.status})`);
+  const { token } = (await res.json()) as { token: string };
+  return token;
+}
+
+function setSessionCookie(context: APIContext, jwt: string) {
+  context.cookies.set(SESSION_COOKIE, jwt, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 60 * 15,
+  });
+}
+
+export async function signUpEmail(
+  input: { name: string; email: string; password: string },
+  context: APIContext,
+): Promise<SessionUser> {
+  const origin = context.url.origin;
+  const res = await neonAuthFetch('/sign-up/email', {
+    method: 'POST',
+    origin,
+    body: JSON.stringify({ ...input, callbackURL: origin }),
+  });
+  const body = (await res.json()) as { message?: string; user?: SessionUser };
+  if (!res.ok || !body.user) {
+    throw new Error(body.message ?? `Sign-up failed (${res.status})`);
+  }
+  const remoteCookie = res.headers.get('set-cookie');
+  if (!remoteCookie) throw new Error('Sign-up succeeded but no session cookie was returned');
+  const jwt = await exchangeForJwt(remoteCookie.split(';')[0]);
+  setSessionCookie(context, jwt);
+  return body.user;
+}
+
+export async function signInEmail(
+  input: { email: string; password: string },
+  context: APIContext,
+): Promise<SessionUser> {
+  const origin = context.url.origin;
+  const res = await neonAuthFetch('/sign-in/email', {
+    method: 'POST',
+    origin,
+    body: JSON.stringify(input),
+  });
+  const body = (await res.json()) as { message?: string; user?: SessionUser };
+  if (!res.ok || !body.user) {
+    throw new Error(body.message ?? `Sign-in failed (${res.status})`);
+  }
+  const remoteCookie = res.headers.get('set-cookie');
+  if (!remoteCookie) throw new Error('Sign-in succeeded but no session cookie was returned');
+  const jwt = await exchangeForJwt(remoteCookie.split(';')[0]);
+  setSessionCookie(context, jwt);
+  return body.user;
+}
+
+export function signOutUser(context: APIContext): void {
+  context.cookies.delete(SESSION_COOKIE, { path: '/' });
+}
+
+export async function getSession(context: APIContext): Promise<SessionUser | null> {
+  const jwt = context.cookies.get(SESSION_COOKIE)?.value;
+  if (!jwt) return null;
+
+  try {
+    const { payload } = await jwtVerify(jwt, getJwks());
+    return userFromJwtPayload(payload);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Throws the redirect Response rather than returning it — Astro pages don't
+ * auto-catch thrown Responses, so callers in .astro frontmatter must
+ * `try { ... } catch (r) { if (r instanceof Response) return r; throw r; }`.
+ * Actions/endpoints can let it propagate as-is.
+ */
+export async function requireUser(context: APIContext): Promise<SessionUser> {
+  const user = context.locals.user ?? (await getSession(context));
+  if (!user) {
+    throw context.redirect('/sign-in');
+  }
+  return user;
+}
