@@ -271,7 +271,8 @@ const jsonLd = serializeJsonLd({
     <section class="detail-section">
       <CommentThread
         client:load
-        projectId={project.id}
+        targetType="project"
+        targetId={project.id}
         currentUserId={currentUser?.id ?? null}
         currentUserName={currentUserName}
         initialComments={initialComments}
