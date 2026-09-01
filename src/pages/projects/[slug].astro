@@ -1,0 +1,320 @@
+---
+import { eq, sql } from 'drizzle-orm';
+
+import Button from '../../components/ui/Button.astro';
+import StatBadge from '../../components/ui/StatBadge.astro';
+import Tag from '../../components/ui/Tag.astro';
+import { db } from '../../db/client';
+import { projects } from '../../db/schema';
+import Layout from '../../layouts/Layout.astro';
+
+// Server-rendered: the DB read and the view-count write must happen per request.
+export const prerender = false;
+
+const { slug } = Astro.params;
+
+if (!slug) {
+  return Astro.rewrite('/404');
+}
+
+// Atomic increment (NOT read-modify-write) that also returns the updated row,
+// so a single statement both records the view and fetches the project. A
+// missing slug matches zero rows and yields `undefined` -> real 404.
+const [project] = await db
+  .update(projects)
+  .set({ viewCount: sql`${projects.viewCount} + 1` })
+  .where(eq(projects.slug, slug))
+  .returning();
+
+if (!project) {
+  return Astro.rewrite('/404');
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  released: 'RELEASED',
+  beta: 'BETA',
+  wip: 'WIP',
+  seeking_testers: 'SEEKING TESTERS',
+};
+
+const screenshots: string[] = Array.isArray(project.screenshots)
+  ? (project.screenshots as unknown[]).filter((s): s is string => typeof s === 'string')
+  : [];
+
+const canonicalUrl = new URL(`/projects/${project.slug}`, Astro.url.origin).href;
+
+const metaDescription =
+  project.description.length > 155
+    ? `${project.description.slice(0, 152).trimEnd()}…`
+    : project.description;
+
+const ogImage =
+  project.logoUrl ?? screenshots[0] ?? new URL('/favicon.svg', Astro.url.origin).href;
+
+const pageTitle = `${project.title} · Arche Forge`;
+const statusLabel = STATUS_LABELS[project.status] ?? project.status.toUpperCase();
+
+// Safe JSON-LD serialization: escape the characters that could otherwise break
+// out of the <script> element or terminate the JSON string in an HTML parser.
+function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/[<]/g, '\\u003c')
+    .replace(/[>]/g, '\\u003e')
+    .replace(/[&]/g, '\\u0026')
+    .replace(/[\u2028]/g, '\\u2028')
+    .replace(/[\u2029]/g, '\\u2029');
+}
+
+const jsonLd = serializeJsonLd({
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: project.title,
+  description: project.description,
+  applicationCategory: project.category,
+  url: canonicalUrl,
+  operatingSystem: 'Web',
+  ...(project.externalUrl ? { sameAs: project.externalUrl } : {}),
+  ...(project.logoUrl ? { image: project.logoUrl } : {}),
+  ...(screenshots.length > 0 ? { screenshot: screenshots } : {}),
+  interactionStatistic: {
+    '@type': 'InteractionCounter',
+    interactionType: 'https://schema.org/ViewAction',
+    userInteractionCount: project.viewCount,
+  },
+});
+---
+
+<Layout title={pageTitle} activeLink="EXPLORE">
+  <Fragment slot="head">
+    <meta name="description" content={metaDescription} />
+    <meta name="robots" content="index,follow" />
+    <link rel="canonical" href={canonicalUrl} />
+
+    <meta property="og:title" content={project.title} />
+    <meta property="og:description" content={metaDescription} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImage} />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={project.title} />
+    <meta name="twitter:description" content={metaDescription} />
+    <meta name="twitter:image" content={ogImage} />
+
+    <script type="application/ld+json" is:inline set:html={jsonLd} />
+  </Fragment>
+
+  <article class="project-detail">
+    <a class="back-link" href="/projects">&larr; ALL PROJECTS</a>
+
+    <header class="detail-header">
+      {
+        project.logoUrl && (
+          <img class="project-logo" src={project.logoUrl} alt={`${project.title} logo`} width="72" height="72" />
+        )
+      }
+      <div class="header-text">
+        <h1>{project.title}</h1>
+        <div class="meta-row">
+          <span class="status-badge" data-status={project.status}>{statusLabel}</span>
+          <Tag>{project.category}</Tag>
+        </div>
+      </div>
+    </header>
+
+    <p class="description">{project.description}</p>
+
+    {
+      project.externalUrl && (
+        <div class="actions">
+          <Button href={project.externalUrl} variant="primary" showArrow>
+            Visit Project
+          </Button>
+        </div>
+      )
+    }
+
+    {
+      project.techStack.length > 0 && (
+        <section class="detail-section">
+          <h2>TECH STACK</h2>
+          <div class="tag-list">
+            {project.techStack.map((tech) => (
+              <Tag>{tech}</Tag>
+            ))}
+          </div>
+        </section>
+      )
+    }
+
+    {
+      screenshots.length > 0 && (
+        <section class="detail-section">
+          <h2>SCREENSHOTS</h2>
+          <div class="screenshot-grid">
+            {screenshots.map((src) => (
+              <img class="screenshot" src={src} alt={`${project.title} screenshot`} loading="lazy" />
+            ))}
+          </div>
+        </section>
+      )
+    }
+
+    <div class="stats-row">
+      <StatBadge variant="inline" value={project.viewCount} label="views">
+        <Fragment slot="icon">
+          <svg viewBox="0 0 24 24" style="width:100%;height:100%;" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" stroke-linejoin="round" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </Fragment>
+      </StatBadge>
+    </div>
+  </article>
+</Layout>
+
+<style>
+  .project-detail {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 56px 32px 96px;
+  }
+
+  .back-link {
+    display: inline-block;
+    margin-bottom: 32px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-family: var(--font-body);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+  }
+
+  .back-link:hover {
+    color: var(--accent);
+  }
+
+  .detail-header {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+  }
+
+  .project-logo {
+    width: 72px;
+    height: 72px;
+    border-radius: var(--radius);
+    border: 1px solid var(--surface-border);
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  .header-text h1 {
+    font-family: var(--font-display);
+    font-size: 26px;
+    line-height: 1.4;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
+  .meta-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--text-secondary);
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    line-height: 1.4;
+  }
+
+  .status-badge[data-status='released'] {
+    border-color: #4a9d5b;
+    color: #6fce82;
+  }
+
+  .status-badge[data-status='beta'] {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .status-badge[data-status='seeking_testers'] {
+    border-color: #c9a13b;
+    color: #e0be5c;
+  }
+
+  .description {
+    margin: 32px 0 0;
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+  }
+
+  .actions {
+    margin-top: 28px;
+  }
+
+  .detail-section {
+    margin-top: 44px;
+  }
+
+  .detail-section h2 {
+    font-family: var(--font-display);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    color: var(--text-primary);
+    margin: 0 0 16px;
+  }
+
+  .tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .screenshot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+  }
+
+  .screenshot {
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius);
+    border: 1px solid var(--surface-border);
+    display: block;
+  }
+
+  .stats-row {
+    display: flex;
+    gap: 20px;
+    margin-top: 48px;
+    padding-top: 20px;
+    border-top: 1px dotted var(--surface-border);
+  }
+
+  @media (max-width: 640px) {
+    .project-detail {
+      padding: 40px 20px 72px;
+    }
+
+    .header-text h1 {
+      font-size: 20px;
+    }
+  }
+</style>
