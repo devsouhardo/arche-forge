@@ -33,9 +33,6 @@
     "esbuild": true
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.10",
-    "@types/node": "^26.4.0",
-    "drizzle-kit": "^0.31.10",
-    "typescript": "^6.0.3"
+    "drizzle-kit": "^0.31.10"
   }
 }
