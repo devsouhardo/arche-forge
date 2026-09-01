@@ -27,3 +27,11 @@ awk '/^## 20/{p=/^## 2026-06/} p' LOG.md
 ```
 
 ---
+
+## 2026-09-01 · M1 submission & discovery pages · #product #frontend
+What: Shipped the three M1 page surfaces — auth-gated submit form island, SEO/JSON-LD project
+detail page with atomic view_count increment, and the paginated browse/filter list plus the
+shared ProjectCard. Built by three parallel Sonnet workers; DB-backed ACs still need a live DB.
+Refs: [#54](https://github.com/Sou-hardo/arche-forge/pull/54) (#9),
+[#53](https://github.com/Sou-hardo/arche-forge/pull/53) (#10),
+[#55](https://github.com/Sou-hardo/arche-forge/pull/55) (#11).
