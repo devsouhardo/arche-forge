@@ -1,12 +1,11 @@
-import { ActionError, defineAction } from 'astro:actions';
+import { defineAction } from 'astro:actions';
 import { z } from 'astro/zod';
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 
 import { db } from '../db/client';
-import { profiles, projectTags, projects, projectStatusValues, tags } from '../db/schema';
+import { projectTags, projects, projectStatusValues, tags } from '../db/schema';
 import { requireUser } from '../lib/auth';
-import { computeReputation } from '../lib/reputation';
-import { getReputationCounts } from '../lib/reputation-recompute';
+import { recomputeReputation } from '../lib/reputation-recompute';
 
 const projectUrl = z
   .string()
@@ -93,16 +92,7 @@ export const submitProject = defineAction({
       );
     }
 
-    const reputationScore = computeReputation(await getReputationCounts(user.id));
-    const [profile] = await db
-      .update(profiles)
-      .set({ reputationScore })
-      .where(eq(profiles.userId, user.id))
-      .returning({ id: profiles.id });
-
-    if (!profile) {
-      throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'Profile reputation could not be updated' });
-    }
+    await recomputeReputation(user.id);
 
     return { slug: project.slug };
   },

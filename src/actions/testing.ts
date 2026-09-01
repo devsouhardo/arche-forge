@@ -3,10 +3,9 @@ import { z } from 'astro/zod';
 import { eq } from 'drizzle-orm';
 
 import { db } from '../db/client';
-import { profiles, projects, testReports, testRequests } from '../db/schema';
+import { projects, testReports, testRequests } from '../db/schema';
 import { requireUser } from '../lib/auth';
-import { computeReputation } from '../lib/reputation';
-import { getReputationCounts } from '../lib/reputation-recompute';
+import { recomputeReputation } from '../lib/reputation-recompute';
 
 const projectId = z.string().uuid('Project id must be a valid UUID');
 const testRequestId = z.string().uuid('Test request id must be a valid UUID');
@@ -147,16 +146,7 @@ export const submitTestReport = defineAction({
       throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'Test report could not be created' });
     }
 
-    const reputationScore = computeReputation(await getReputationCounts(user.id));
-    const [profile] = await db
-      .update(profiles)
-      .set({ reputationScore })
-      .where(eq(profiles.userId, user.id))
-      .returning({ id: profiles.id });
-
-    if (!profile) {
-      throw new ActionError({ code: 'INTERNAL_SERVER_ERROR', message: 'Profile reputation could not be updated' });
-    }
+    await recomputeReputation(user.id);
 
     return report;
   },
