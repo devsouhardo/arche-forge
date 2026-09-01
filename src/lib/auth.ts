@@ -11,6 +11,25 @@ export interface SessionUser {
   emailVerified: boolean;
 }
 
+function configuredAllowlist(value: string | undefined): string[] {
+  return (value ?? '')
+    .split(/[\s,]+/)
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/**
+ * Admins are configured outside the database until an admin-management
+ * surface exists. Both user IDs and email addresses are supported so an
+ * allowlist can survive an email change without requiring a schema change.
+ */
+export function isAdmin(user: SessionUser): boolean {
+  const adminIds = configuredAllowlist(process.env.ADMIN_USER_IDS);
+  const adminEmails = configuredAllowlist(process.env.ADMIN_EMAILS);
+
+  return adminIds.includes(user.id.toLowerCase()) || adminEmails.includes(user.email.toLowerCase());
+}
+
 type AuthContext = Pick<APIContext, 'cookies' | 'url' | 'locals'> &
   Partial<Pick<APIContext, 'redirect'>>;
 
