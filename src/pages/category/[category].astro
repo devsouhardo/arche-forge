@@ -16,13 +16,15 @@ import { count, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import ProjectCard from '../../components/ProjectCard.astro';
 import { db } from '../../db/client';
-import { comments, likes, projectStatusValues, projectTags, projects, tags } from '../../db/schema';
+import { bookmarks, comments, likes, projectStatusValues, projectTags, projects, tags } from '../../db/schema';
 import { categoryFromSlug, slugify } from '../../lib/categories';
 import Layout from '../../layouts/Layout.astro';
 
 // Data-driven and filtered per-request; also belt-and-braces against a future
 // static flip (the project is already `output: 'server'`).
 export const prerender = false;
+
+const currentUser = Astro.locals.user;
 
 const { category: categoryParam } = Astro.params;
 
@@ -50,6 +52,7 @@ let results: Array<{
   externalUrl: string | null;
   likeCount: number;
   commentCount: number;
+  initialBookmarked: boolean;
   tags: string[];
 }> = [];
 let loadError = false;
@@ -80,6 +83,13 @@ try {
         select count(*)::int from ${comments}
         where ${comments.targetType} = 'project' and ${comments.targetId} = ${projects.id}
       )`,
+      initialBookmarked: currentUser
+        ? sql<boolean>`exists (
+            select 1 from ${bookmarks}
+            where ${bookmarks.userId} = ${currentUser.id}
+              and ${bookmarks.projectId} = ${projects.id}
+          )`
+        : sql<boolean>`false`,
     })
     .from(projects)
     .where(eq(projects.category, label))
@@ -106,6 +116,7 @@ try {
     ...row,
     likeCount: Number(row.likeCount ?? 0),
     commentCount: Number(row.commentCount ?? 0),
+    initialBookmarked: Boolean(row.initialBookmarked),
     tags: tagsByProject.get(row.id) ?? [],
   }));
 } catch (error) {
@@ -161,6 +172,7 @@ const metaDescription =
         <div class="grid">
           {results.map((project) => (
             <ProjectCard
+              projectId={project.id}
               slug={project.slug}
               title={project.title}
               description={project.description}
@@ -172,6 +184,8 @@ const metaDescription =
               externalUrl={project.externalUrl}
               likeCount={project.likeCount}
               commentCount={project.commentCount}
+              initialBookmarked={project.initialBookmarked}
+              signedIn={Boolean(currentUser)}
             />
           ))}
         </div>
