@@ -3,9 +3,11 @@ import { z } from 'astro:schema';
 
 import { signInEmail, signOutUser, signUpEmail } from '../lib/auth';
 import { submitProject } from './project';
+import { uploadImage } from './upload';
 
 export const server = {
   submitProject,
+  uploadImage,
 
   signUp: defineAction({
     accept: 'form',
