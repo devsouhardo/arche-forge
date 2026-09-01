@@ -5,11 +5,13 @@
  * strip). Layout follows `docs/design/homepage-mockup.png`: a square icon tile
  * top-left, the title (pixel display font) + one-line description beside it, a
  * category tag pill, a dotted divider, then a muted stats row (likes, comments,
- * external-link icon). The whole card is a link to `/projects/<slug>`.
+ * external-link icon). The card is a link to `/projects/<slug>` with a
+ * separate bookmark action.
  *
  * Keep this component presentational and self-contained: callers pass plain
  * data, never Drizzle rows, so any page can build the props however it queries.
  */
+import BookmarkButton from './islands/BookmarkButton.tsx';
 import { projectStatusValues } from '../db/schema';
 import Tag from './ui/Tag.astro';
 import StatBadge from './ui/StatBadge.astro';
@@ -17,6 +19,8 @@ import StatBadge from './ui/StatBadge.astro';
 export type ProjectStatus = (typeof projectStatusValues)[number];
 
 interface Props {
+  /** Project uuid — used as the bookmark target. */
+  projectId: string;
   /** Project slug — the card links to `/projects/<slug>`. */
   slug: string;
   /** Project title, rendered in the pixel display font, uppercased by CSS. */
@@ -39,11 +43,16 @@ interface Props {
   likeCount?: number;
   /** Comment count for the stats row (defaults to 0). */
   commentCount?: number;
+  /** Whether the current user has already bookmarked this project. */
+  initialBookmarked?: boolean;
+  /** Whether a user is signed in; drives bookmark interactions. */
+  signedIn?: boolean;
   /** Extra class(es) for the outer element. */
   class?: string;
 }
 
 const {
+  projectId,
   slug,
   title,
   description,
@@ -55,6 +64,8 @@ const {
   externalUrl = null,
   likeCount = 0,
   commentCount = 0,
+  initialBookmarked = false,
+  signedIn = false,
   class: className,
 } = Astro.props;
 
@@ -79,69 +90,87 @@ const extraPills = [...new Set([...tags, ...techStack].map((t) => t.trim()).filt
 const iconStyle = 'width:100%;height:100%;';
 ---
 
-<a class:list={['project-card', className]} href={`/projects/${slug}`}>
-  <div class="project-card-head">
-    <div class="project-card-icon" style={`background-color: ${chipColor};`}>
-      {
-        logoUrl ? (
-          <img src={logoUrl} alt="" loading="lazy" />
-        ) : (
-          <span class="project-card-initial">{initial}</span>
-        )
-      }
+<article class:list={['project-card-shell', className]}>
+  <a class="project-card" href={`/projects/${slug}`}>
+    <div class="project-card-head">
+      <div class="project-card-icon" style={`background-color: ${chipColor};`}>
+        {
+          logoUrl ? (
+            <img src={logoUrl} alt="" loading="lazy" />
+          ) : (
+            <span class="project-card-initial">{initial}</span>
+          )
+        }
+      </div>
+      <div class="project-card-heading">
+        <h3 class="project-card-title">{title}</h3>
+        <p class="project-card-desc">{description}</p>
+      </div>
     </div>
-    <div class="project-card-heading">
-      <h3 class="project-card-title">{title}</h3>
-      <p class="project-card-desc">{description}</p>
+
+    <div class="project-card-tags">
+      <Tag>{category}</Tag>
+      <Tag class="project-card-status">{STATUS_LABELS[status]}</Tag>
+      {extraPills.map((pill) => <Tag>{pill}</Tag>)}
     </div>
-  </div>
 
-  <div class="project-card-tags">
-    <Tag>{category}</Tag>
-    <Tag class="project-card-status">{STATUS_LABELS[status]}</Tag>
-    {extraPills.map((pill) => <Tag>{pill}</Tag>)}
-  </div>
+    <div class="project-card-divider"></div>
 
-  <div class="project-card-divider"></div>
-
-  <div class="project-card-stats">
-    <StatBadge variant="inline" value={likeCount}>
-      <Fragment slot="icon">
-        <svg viewBox="0 0 24 24" style={iconStyle} fill="none" stroke="currentColor" stroke-width="1.5">
-          <path
-            d="M12 2l2.9 6.5 7.1.6-5.4 4.7 1.6 7-6.2-3.8-6.2 3.8 1.6-7-5.4-4.7 7.1-.6z"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </Fragment>
-    </StatBadge>
-    <StatBadge variant="inline" value={commentCount}>
-      <Fragment slot="icon">
-        <svg viewBox="0 0 24 24" style={iconStyle} fill="none" stroke="currentColor" stroke-width="1.5">
-          <path d="M21 11.5a8.5 8.5 0 01-8.5 8.5H4l2.4-3.6A8.5 8.5 0 1121 11.5z" stroke-linejoin="round" />
-        </svg>
-      </Fragment>
-    </StatBadge>
-    {
-      externalUrl && (
-        <span class="project-card-external" aria-hidden="true">
+    <div class="project-card-stats">
+      <StatBadge variant="inline" value={likeCount}>
+        <Fragment slot="icon">
           <svg viewBox="0 0 24 24" style={iconStyle} fill="none" stroke="currentColor" stroke-width="1.5">
             <path
-              d="M14 3h7v7M21 3l-9 9M19 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h6"
-              stroke-linecap="round"
+              d="M12 2l2.9 6.5 7.1.6-5.4 4.7 1.6 7-6.2-3.8-6.2 3.8 1.6-7-5.4-4.7 7.1-.6z"
               stroke-linejoin="round"
             />
           </svg>
-        </span>
-      )
-    }
+        </Fragment>
+      </StatBadge>
+      <StatBadge variant="inline" value={commentCount}>
+        <Fragment slot="icon">
+          <svg viewBox="0 0 24 24" style={iconStyle} fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M21 11.5a8.5 8.5 0 01-8.5 8.5H4l2.4-3.6A8.5 8.5 0 1121 11.5z" stroke-linejoin="round" />
+          </svg>
+        </Fragment>
+      </StatBadge>
+      {
+        externalUrl && (
+          <span class="project-card-external" aria-hidden="true">
+            <svg viewBox="0 0 24 24" style={iconStyle} fill="none" stroke="currentColor" stroke-width="1.5">
+              <path
+                d="M14 3h7v7M21 3l-9 9M19 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </span>
+        )
+      }
+    </div>
+  </a>
+  <div class="project-card-bookmark">
+    <BookmarkButton
+      client:load
+      projectId={projectId}
+      initialBookmarked={initialBookmarked}
+      signedIn={signedIn}
+      compact
+    />
   </div>
-</a>
+</article>
 
 <style>
+  .project-card-shell {
+    position: relative;
+    height: 100%;
+  }
+
   .project-card {
     display: flex;
     flex-direction: column;
+    box-sizing: border-box;
+    height: 100%;
     background-color: var(--surface);
     border: 1px solid var(--surface-border);
     border-radius: var(--radius);
@@ -159,6 +188,7 @@ const iconStyle = 'width:100%;height:100%;';
     display: flex;
     gap: 12px;
     align-items: flex-start;
+    padding-right: 40px;
   }
 
   .project-card-icon {
@@ -229,6 +259,7 @@ const iconStyle = 'width:100%;height:100%;';
     display: flex;
     align-items: center;
     gap: 16px;
+    padding-right: 40px;
   }
 
   .project-card-external {
@@ -237,5 +268,11 @@ const iconStyle = 'width:100%;height:100%;';
     height: 14px;
     color: var(--text-secondary);
     margin-left: auto;
+  }
+
+  .project-card-bookmark {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
   }
 </style>

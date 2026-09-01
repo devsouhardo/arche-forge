@@ -14,6 +14,7 @@ import Layout from '../../layouts/Layout.astro';
 import ProjectCard from '../../components/ProjectCard.astro';
 import { db } from '../../db/client';
 import {
+  bookmarks,
   comments,
   likes,
   projectStatusValues,
@@ -25,6 +26,8 @@ import {
 // This page is data-driven and must run per-request. The project is already
 // `output: 'server'`, so this is belt-and-braces against a future static flip.
 export const prerender = false;
+
+const currentUser = Astro.locals.user;
 
 const PAGE_SIZE = 12;
 
@@ -88,6 +91,7 @@ let results: Array<{
   externalUrl: string | null;
   likeCount: number;
   commentCount: number;
+  initialBookmarked: boolean;
   tags: string[];
 }> = [];
 let categories: string[] = [];
@@ -123,6 +127,13 @@ try {
         select count(*)::int from ${comments}
         where ${comments.targetType} = 'project' and ${comments.targetId} = ${projects.id}
       )`,
+      initialBookmarked: currentUser
+        ? sql<boolean>`exists (
+            select 1 from ${bookmarks}
+            where ${bookmarks.userId} = ${currentUser.id}
+              and ${bookmarks.projectId} = ${projects.id}
+          )`
+        : sql<boolean>`false`,
     })
     .from(projects)
     .where(where)
@@ -152,6 +163,7 @@ try {
     ...row,
     likeCount: Number(row.likeCount ?? 0),
     commentCount: Number(row.commentCount ?? 0),
+    initialBookmarked: Boolean(row.initialBookmarked),
     tags: tagsByProject.get(row.id) ?? [],
   }));
 
@@ -263,6 +275,7 @@ function pageHref(target: number): string {
           <div class="grid">
             {results.map((project) => (
               <ProjectCard
+                projectId={project.id}
                 slug={project.slug}
                 title={project.title}
                 description={project.description}
@@ -274,6 +287,8 @@ function pageHref(target: number): string {
                 externalUrl={project.externalUrl}
                 likeCount={project.likeCount}
                 commentCount={project.commentCount}
+                initialBookmarked={project.initialBookmarked}
+                signedIn={Boolean(currentUser)}
               />
             ))}
           </div>
