@@ -5,6 +5,10 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db/client';
 import { comments, projects, reportTargetTypeValues, reports } from '../db/schema';
 import { requireUser } from '../lib/auth';
+import { enforceRateLimit } from '../lib/rateLimit';
+
+const REPORT_WINDOW_MS = 60 * 60 * 1000;
+const REPORT_LIMIT = 10;
 
 const reportContentInput = z.object({
   target_type: z.enum(reportTargetTypeValues),
@@ -17,6 +21,8 @@ export const reportContent = defineAction({
   input: reportContentInput,
   handler: async (input, context) => {
     const user = await requireUser(context);
+    await enforceRateLimit('reportContent', context, { limit: REPORT_LIMIT, windowMs: REPORT_WINDOW_MS });
+
     const target =
       input.target_type === 'project'
         ? await db
