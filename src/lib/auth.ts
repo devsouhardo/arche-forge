@@ -172,3 +172,16 @@ export async function requireUser(context: AuthContext): Promise<SessionUser> {
   }
   return user;
 }
+
+/**
+ * Requires an authenticated user who is present in the configured admin
+ * allowlist. Keep this guard next to requireUser so every admin action applies
+ * the same authentication and authorization checks.
+ */
+export async function requireAdmin(context: AuthContext): Promise<SessionUser> {
+  const user = await requireUser(context);
+  if (!isAdmin(user)) {
+    throw new ActionError({ code: 'FORBIDDEN', message: 'Admin privileges are required' });
+  }
+  return user;
+}
