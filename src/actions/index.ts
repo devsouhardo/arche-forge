@@ -5,6 +5,7 @@ import { signInEmail, signOutUser, signUpEmail } from '../lib/auth';
 import { deleteComment, postComment } from './comment';
 import { toggleLike } from './like';
 import { submitProject } from './project';
+import { closeTestRequest, requestTesting } from './testing';
 import { uploadImage } from './upload';
 
 export const server = {
@@ -12,6 +13,8 @@ export const server = {
   deleteComment,
   toggleLike,
   submitProject,
+  requestTesting,
+  closeTestRequest,
   uploadImage,
 
   signUp: defineAction({
