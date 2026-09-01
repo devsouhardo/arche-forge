@@ -7,8 +7,8 @@ import { projects, testReports, testRequests } from '../db/schema';
 import { requireUser } from '../lib/auth';
 import { recomputeReputation } from '../lib/reputation-recompute';
 
-const projectId = z.string().uuid('Project id must be a valid UUID');
-const testRequestId = z.string().uuid('Test request id must be a valid UUID');
+const projectId = z.uuid('Project id must be a valid UUID');
+const testRequestId = z.uuid('Test request id must be a valid UUID');
 
 const requestTestingInput = z.object({
   project_id: projectId,

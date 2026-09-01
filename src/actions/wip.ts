@@ -7,7 +7,7 @@ import { projects, wipUpdates } from '../db/schema';
 import { requireUser } from '../lib/auth';
 
 const postWipUpdateInput = z.object({
-  project_id: z.string().uuid('Project id must be a valid UUID'),
+  project_id: z.uuid('Project id must be a valid UUID'),
   body: z.string().trim().min(1, 'Update body is required'),
   progress_stage: z
     .string()

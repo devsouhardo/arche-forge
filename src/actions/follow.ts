@@ -7,7 +7,7 @@ import { follows } from '../db/schema';
 import { requireUser } from '../lib/auth';
 
 const followInput = z.object({
-  user_id: z.string().uuid('User id must be a valid UUID'),
+  user_id: z.uuid('User id must be a valid UUID'),
 });
 
 function rejectSelfFollow(followerId: string, followeeId: string) {

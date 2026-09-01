@@ -7,7 +7,7 @@ import { bookmarks } from '../db/schema';
 import { requireUser } from '../lib/auth';
 
 const toggleBookmarkInput = z.object({
-  project_id: z.string().uuid('Project id must be a valid UUID'),
+  project_id: z.uuid('Project id must be a valid UUID'),
 });
 
 export const toggleBookmark = defineAction({

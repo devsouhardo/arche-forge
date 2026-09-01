@@ -7,7 +7,7 @@ import { projects } from '../db/schema';
 import { enforceRateLimit } from '../lib/rateLimit';
 
 const trackProjectClickInput = z.object({
-  project_id: z.string().uuid('Project id must be a valid UUID'),
+  project_id: z.uuid('Project id must be a valid UUID'),
 });
 
 const CLICK_WINDOW_MS = 60 * 60 * 1000;
