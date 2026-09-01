@@ -4,9 +4,18 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 
 // auth.ts imports the "astro:actions" virtual module, which only exists inside
 // Astro's Vite pipeline. This self-check runs under plain node, so stub it.
+// It also imports sibling .ts files by extensionless specifier (TS/bundler
+// resolution), which plain node's ESM resolver rejects — retry with ".ts".
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === 'astro:actions') return { url: 'astro-actions-stub:', shortCircuit: true };
+    if (specifier.startsWith('.')) {
+      try {
+        return nextResolve(specifier, context);
+      } catch {
+        return nextResolve(`${specifier}.ts`, context);
+      }
+    }
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
@@ -24,6 +33,10 @@ registerHooks({
 
 process.env.NEON_AUTH_URL = 'https://auth.example.com';
 process.env.NEON_AUTH_JWKS_URL = 'https://auth.example.com/.well-known/jwks.json';
+// auth.ts pulls in db/client.ts (for the profiles upsert), which requires this
+// at module load time. No query ever runs in this self-check, so the value
+// just needs to satisfy the neon() client constructor.
+process.env.DATABASE_URL ??= 'postgres://user:pass@localhost/db';
 
 const { getSession, refreshSession, signOutUser } = await import('./auth.ts');
 
