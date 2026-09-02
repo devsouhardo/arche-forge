@@ -137,3 +137,14 @@ while adding the owner-only panel. Independently verified both diffs against the
 criteria and against the schema before merging. No merge conflicts (disjoint files). Final
 `npm run build` on merged main verified clean.
 Refs: [milestone-sweep](domains/milestone-sweep/README.md) (updated), PR #74, #75.
+
+## 2026-09-02 · E2E QA walkthrough (#38): two real gaps found, no page-level bugs · #product
+What: Ran the full manual verification checklist from docs/arche-forge-plan.md end-to-end in a
+real browser (two fresh accounts, one submitted project) — every page rendered and every action
+round-tripped cleanly, no crashes. Found two genuine feature gaps rather than broken pages:
+requesting testing has no UI at all (requestTesting action exists, nothing calls it), and admin
+"Unpublish" doesn't actually remove a project from discovery (no unpublished status exists in
+the schema — a known compromise from #34's build, now tracked properly). Filed #100 and #101 for
+both; worked around #100 via direct action call to keep verifying downstream (report submission,
+reputation recompute, admin queue) rather than stopping the walkthrough.
+Refs: [e2e-qa-walkthrough-2026-09](docs/e2e-qa-walkthrough-2026-09.md) (new), #38, #100, #101.
