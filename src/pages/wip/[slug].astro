@@ -116,7 +116,7 @@ const STATUS_LABELS: Record<string, string> = {
 const screenshots: string[] = Array.isArray(project.screenshots)
   ? (project.screenshots as unknown[]).filter((s): s is string => typeof s === 'string')
   : [];
-const ogImage = project.logoUrl ?? screenshots[0] ?? new URL('/favicon.svg', Astro.url.origin).href;
+const ogImage = project.logoUrl ?? screenshots[0] ?? new URL('/favicon-512.png', Astro.url.origin).href;
 const canonicalUrl = new URL(`/wip/${project.slug}`, Astro.url.origin).href;
 const metaDescription =
   project.description.length > 155

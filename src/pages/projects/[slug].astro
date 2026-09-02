@@ -172,7 +172,7 @@ const metaDescription =
     ? `${project.description.slice(0, 152).trimEnd()}…`
     : project.description;
 
-const ogImage = project.logoUrl ?? screenshots[0] ?? new URL('/favicon.svg', Astro.url.origin).href;
+const ogImage = project.logoUrl ?? screenshots[0] ?? new URL('/favicon-512.png', Astro.url.origin).href;
 
 const pageTitle = `${project.title} · Arche Forge`;
 const statusLabel = STATUS_LABELS[project.status] ?? project.status.toUpperCase();

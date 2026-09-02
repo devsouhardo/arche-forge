@@ -22,8 +22,9 @@ const navHrefs: Record<(typeof navLinks)[number], string> = {
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/favicon-180.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <meta name="viewport" content="width=device-width" />
@@ -35,21 +36,7 @@ const navHrefs: Record<(typeof navLinks)[number], string> = {
     <header class="site-header">
       <nav class="navbar">
         <a class="logo" href="/">
-          <svg
-            class="logo-icon"
-            viewBox="0 0 16 16"
-            width="28"
-            height="28"
-            shape-rendering="crispEdges"
-            aria-hidden="true"
-          >
-            <rect x="3" y="2" width="6" height="2" />
-            <rect x="4" y="4" width="4" height="1" />
-            <rect x="2" y="7" width="12" height="3" />
-            <rect x="6" y="10" width="4" height="1" />
-            <rect x="5" y="11" width="6" height="2" />
-            <rect x="4" y="13" width="8" height="1" />
-          </svg>
+          <img class="logo-icon" src="/logo.png" width="28" height="24" alt="" />
           <span class="logo-wordmark">ARCHE FORGE</span>
         </a>
 
@@ -129,7 +116,8 @@ const navHrefs: Record<(typeof navLinks)[number], string> = {
   }
 
   .logo-icon {
-    fill: var(--accent);
+    display: block;
+    object-fit: contain;
   }
 
   .logo-wordmark {
