@@ -1,6 +1,6 @@
 import { ActionError, defineAction } from 'astro:actions';
 import { z } from 'astro/zod';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import { db, dbTx } from '../db/client';
 import { projects, testReports, testRequests } from '../db/schema';
@@ -42,6 +42,20 @@ export const requestTesting = defineAction({
       throw new ActionError({
         code: 'FORBIDDEN',
         message: 'Only the project owner can request testing',
+      });
+    }
+
+    const [openRequest] = await db
+      .select({ id: testRequests.id })
+      .from(testRequests)
+      .where(and(eq(testRequests.projectId, input.project_id), eq(testRequests.status, 'open')))
+      .limit(1);
+
+    if (openRequest) {
+      throw new ActionError({
+        code: 'CONFLICT',
+        message:
+          'This project already has an open testing request. Close it before opening another.',
       });
     }
 

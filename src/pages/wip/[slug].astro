@@ -2,10 +2,11 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { CommentItem } from '../../components/islands/CommentThread.tsx';
 import CommentThread from '../../components/islands/CommentThread.tsx';
+import RequestTestingForm from '../../components/islands/RequestTestingForm.tsx';
 import WipUpdateForm from '../../components/islands/WipUpdateForm.tsx';
 import Tag from '../../components/ui/Tag.astro';
 import { db } from '../../db/client';
-import { comments, profiles, projects, wipUpdates } from '../../db/schema';
+import { comments, profiles, projects, testRequests, wipUpdates } from '../../db/schema';
 import Layout from '../../layouts/Layout.astro';
 
 // This page reads the project and its progress feed on every request.
@@ -23,6 +24,7 @@ let project: typeof projects.$inferSelect | undefined;
 let updates: Array<typeof wipUpdates.$inferSelect> = [];
 const commentsByUpdate = new Map<string, CommentItem[]>();
 let currentUserName: string | null = null;
+let openTestRequest: { id: string; createdAt: Date } | null = null;
 let loadError = false;
 
 try {
@@ -79,6 +81,16 @@ try {
         .where(eq(profiles.userId, currentUser.id))
         .limit(1);
       currentUserName = profile?.username ?? `${currentUser.id.slice(0, 8)}…`;
+
+      if (project.ownerId.toLowerCase() === currentUser.id.toLowerCase()) {
+        const [request] = await db
+          .select({ id: testRequests.id, createdAt: testRequests.createdAt })
+          .from(testRequests)
+          .where(and(eq(testRequests.projectId, project.id), eq(testRequests.status, 'open')))
+          .orderBy(desc(testRequests.createdAt), desc(testRequests.id))
+          .limit(1);
+        openTestRequest = request ?? null;
+      }
     }
   }
 } catch (error) {
@@ -169,6 +181,12 @@ function formatDate(date: Date): string {
       isProjectOwner && (
         <div class="update-form-wrap">
           <WipUpdateForm client:load projectId={project.id} />
+          <RequestTestingForm
+            client:load
+            projectId={project.id}
+            existingRequestId={openTestRequest?.id ?? null}
+            existingRequestCreatedAt={openTestRequest?.createdAt.toISOString() ?? null}
+          />
         </div>
       )
     }
@@ -329,6 +347,9 @@ function formatDate(date: Date): string {
   }
 
   .update-form-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
     margin-top: 36px;
   }
 
