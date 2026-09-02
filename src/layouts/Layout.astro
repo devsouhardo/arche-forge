@@ -10,13 +10,12 @@ const { title = 'Arche Forge', activeLink = 'EXPLORE' } = Astro.props;
 
 const navLinks = ['EXPLORE', 'UNFINISHED', 'TESTING', 'ABOUT'] as const;
 
-// EXPLORE, UNFINISHED and TESTING point at their live pages (#11, #107, #27).
-// ABOUT has no page yet, so it stays as "#" until an issue adds one.
+// All four navbar links point at their live pages (#11, #107, #27, #108).
 const navHrefs: Record<(typeof navLinks)[number], string> = {
   EXPLORE: '/projects',
   UNFINISHED: '/wip',
   TESTING: '/testing',
-  ABOUT: '#',
+  ABOUT: '/about',
 };
 ---
 
