@@ -12,7 +12,7 @@
  * Query style, the try/catch no-DB fallback, and layout all follow the house
  * reference `src/pages/projects/index.astro`.
  */
-import { count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 
 import ProjectCard from '../../components/ProjectCard.astro';
 import { db } from '../../db/client';
@@ -69,7 +69,7 @@ try {
   const [{ value: countValue }] = await db
     .select({ value: count() })
     .from(projects)
-    .where(eq(projects.category, label));
+    .where(and(eq(projects.category, label), ne(projects.status, 'unpublished')));
   total = Number(countValue ?? 0);
 
   const rows = await db
@@ -100,7 +100,7 @@ try {
         : sql<boolean>`false`,
     })
     .from(projects)
-    .where(eq(projects.category, label))
+    .where(and(eq(projects.category, label), ne(projects.status, 'unpublished')))
     .orderBy(desc(projects.createdAt));
 
   // Tag names for just this page's projects, joined through `project_tags`.

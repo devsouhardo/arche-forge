@@ -22,7 +22,7 @@ import { CATEGORY_LABELS } from '../../lib/categories';
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // keep in sync with actions/upload.ts
 
-// Values MUST match `projectStatusValues` in src/db/schema.ts exactly.
+// Public submission statuses intentionally exclude the admin-only `unpublished` state.
 const STATUSES = [
   { value: 'released', label: 'Released' },
   { value: 'beta', label: 'Beta' },

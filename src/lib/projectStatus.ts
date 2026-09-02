@@ -2,7 +2,7 @@
  * Canonical lifecycle-status module for arche-forge.
  *
  * `projects.status` is a `varchar(32)` constrained to `projectStatusValues`
- * (`released | beta | wip | seeking_testers`). This module is the single
+ * (`released | beta | wip | seeking_testers | unpublished`). This module is the single
  * source of truth for two things every status-badge surface needs:
  *
  *   1. the human display label (`STATUS_LABELS`), and
@@ -44,6 +44,7 @@ export const STATUS_LABELS: Record<ProjectStatus, string> = {
   beta: 'Beta',
   wip: 'WIP',
   seeking_testers: 'Seeking Testers',
+  unpublished: 'Unpublished',
 };
 
 /** The `--badge-*` custom-property set a status badge's scoped CSS consumes. */
@@ -81,6 +82,12 @@ const STATUS_BADGE_VARS: Record<ProjectStatus, StatusBadgeVars> = {
     fg: 'var(--text-on-accent)',
     bg: 'var(--accent)',
     border: 'var(--accent)',
+    borderStyle: 'solid',
+  },
+  unpublished: {
+    fg: 'var(--text-secondary)',
+    bg: 'var(--surface-border)',
+    border: 'transparent',
     borderStyle: 'solid',
   },
 };

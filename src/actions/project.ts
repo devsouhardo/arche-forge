@@ -3,7 +3,7 @@ import { z } from 'astro/zod';
 import { sql } from 'drizzle-orm';
 
 import { dbTx } from '../db/client';
-import { projectStatusValues, projects, projectTags, tags } from '../db/schema';
+import { projectSubmissionStatusValues, projects, projectTags, tags } from '../db/schema';
 import { requireUser } from '../lib/auth';
 import { recomputeReputation } from '../lib/reputation-recompute';
 import { slugify } from '../lib/slugify';
@@ -26,7 +26,7 @@ const projectInput = z.object({
     .max(32)
     .default([]),
   external_url: optionalProjectUrl,
-  status: z.enum(projectStatusValues),
+  status: z.enum(projectSubmissionStatusValues),
   logo_url: optionalProjectUrl,
   screenshots: z.array(projectUrl).max(10).default([]),
   tags: z.array(z.string().trim().min(1, 'Tags cannot be empty').max(64)).max(20).default([]),
