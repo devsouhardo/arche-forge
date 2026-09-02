@@ -148,3 +148,13 @@ the schema — a known compromise from #34's build, now tracked properly). Filed
 both; worked around #100 via direct action call to keep verifying downstream (report submission,
 reputation recompute, admin queue) rather than stopping the walkthrough.
 Refs: [e2e-qa-walkthrough-2026-09](docs/e2e-qa-walkthrough-2026-09.md) (new), #38, #100, #101.
+
+## 2026-09-02 · #100/#101 swept: request-testing UI + real unpublished status · #ops
+What: Closed both gaps found by the #38 walkthrough. #100: owner-only Request Testing form on
+`/wip/[slug]` wired to `requestTesting`, with a duplicate-open-request guard. #101: added a
+real `unpublished` project status (DB CHECK constraint) and filtered it out of every public
+discovery surface, so admin UNPUBLISH now actually removes a project from `/projects`,
+category pages, the homepage, and search. #101's PR failed CI on Biome-unformatted
+Drizzle-generated migration meta files (first migration since #80/#98 wired Biome into CI) —
+fixed directly on the branch rather than looping back to the worker.
+Refs: [milestone-sweep](domains/milestone-sweep/README.md) (updated), PR #103, #104, #100, #101.

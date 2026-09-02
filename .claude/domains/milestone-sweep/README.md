@@ -31,6 +31,9 @@ unblocked backend/frontend issues keep landing out of milestone order on user re
 periodically re-scanning *all* open issues (not just the current milestone) for anything
 unblocked. The repo-wide Vercel team-access block noted in an earlier run is confirmed
 resolved as of the #29/#36 sweep — both PRs' Vercel checks went green with no intervention.
+Two more gaps found by the #38 E2E QA walkthrough (#100 request-testing UI, #101 unpublish
+status) swept and merged (PR #103, #104) — both milestone-less/cross-cutting bug fixes, not
+tied to a numbered milestone.
 
 ## Backlog
 - [ ] Continue sweeping M1's remaining open issues (or re-scan across all milestones for
@@ -111,6 +114,16 @@ resolved as of the #29/#36 sweep — both PRs' Vercel checks went green with no 
   break GitHub's `Closes #N` auto-link (PR #71 merged but #37 didn't auto-close; had to close it
   manually). Spot-check `gh pr view <n> --json body` for literal `\n` text before trusting
   auto-close, especially on PRs opened by a worker's own `gh` invocation rather than a template.
+- [ ] Since Biome landed (#80/#98), a worker's own `npm run check` (astro check) passing is not
+  proof `npm run lint` (the actual CI `verify` gate) passes — #101's worker never ran `biome
+  check` and its new Drizzle-generated migration meta files (`0005_snapshot.json`,
+  `_journal.json`) weren't Biome-formatted, failing CI with 2 real lint errors (pre-existing
+  meta files from before Biome landed were untouched, so this was the first migration to hit
+  the gate). Root cause was purely generated-file formatting, not a design defect, so fixed
+  directly on the PR branch (`biome check --write` on just those two files, then re-ran
+  `npm run lint`/`check`/`build` clean) rather than looping back to the worker — cheaper than a
+  round trip for a mechanical fix. Worth baking "run `npm run lint` yourself before opening the
+  PR, especially after any migration" into future task specs that touch `src/db/migrations/`.
 
 ## Evidence & analysis
 (none yet — first real run's findings are below in the Timeline; promote to a `doc` if a
@@ -292,3 +305,26 @@ repo-wide Vercel access block (noted in the previous run) is now resolved. No me
 (disjoint files: `testing/[id].astro` + 2 new islands vs. `projects/[slug].astro` +
 `admin/index.astro`). PR #74, #75 merged (squash + delete-branch), #29 and #36 auto-closed;
 final `npm run build` on merged main verified clean.
+2026-09-02 | swept the two feature gaps the #38 E2E QA walkthrough filed (#100 request-testing
+UI, #101 real unpublished status) via one reused codex worker, sequential, current worktree.
+#100 landed clean: owner-only `RequestTestingForm` on `/wip/[slug]` beside `WipUpdateForm`, a
+server-side CONFLICT guard against a second concurrent open request, and existing-request
+view/close controls — real Verify Evidence (npm run check/build, targeted Biome, a live
+localhost flow hitting `/_actions/requestTesting` and confirming the 409 duplicate-guard and
+`/testing` listing). Diff-reviewed against all three acceptance boxes before merging (PR #103,
+squash + delete-branch, #100 auto-closed). #101 (a real `unpublished` project status + DB
+CHECK constraint + filtering it out of `/projects`, category pages, homepage counts/featured,
+search, and public profile queries) came back with a genuinely failing CI `verify` check —
+first time a lint-only failure showed up rather than a Vercel/platform one. Root-caused via
+`gh run view --log-failed`: the worker's new Drizzle-generated migration meta files weren't
+Biome-formatted (2 real errors), because the worker only ran `npm run check` (astro), never
+`npm run lint` (the actual gate) — and this was the first migration touched since Biome landed
+in #80/#98, so no prior meta file had ever needed reformatting. Fixed directly on the PR branch
+(`biome check --write` on just the two generated files, re-verified lint/check/build clean,
+pushed) rather than looping back to the worker — cheaper for a purely mechanical fix. Then
+diff-reviewed the schema/discovery-query changes directly (confirmed the new CHECK constraint,
+the `unpublished` exclusion in all five discovery surfaces, and that `adminFlagProject`'s
+existing `z.enum(projectStatusValues)` validation picked up `unpublished` with no code change
+needed) before merging (PR #104, squash + delete-branch, #101 auto-closed). Worker terminal
+released, final `npm run build` on merged main verified clean. Both issues were
+milestone-less/cross-cutting bug fixes rather than part of a numbered milestone.
