@@ -10,6 +10,9 @@
  *   3. Featured Projects — `projects WHERE is_featured = true`, falling back to
  *      the most-viewed / most-recent projects when nothing is flagged, rendered
  *      as a <ProjectCard> grid with a "VIEW ALL" link to /projects.
+ *   4. Most Popular — paginated list of 30 project rows, ranked by `view_count`
+ *      (the "trending" signal per `docs/arche-forge-plan.md`), paged via a
+ *      `?page=` query param.
  *
  * Data-driven, so it runs per-request (`prerender = false`). Every query is
  * wrapped in one try/catch: with no database the stats render as "—", the
@@ -27,6 +30,7 @@ import ProjectCard from '../components/ProjectCard.astro';
 import Button from '../components/ui/Button.astro';
 import CornerBracket from '../components/ui/CornerBracket.astro';
 import StatBadge from '../components/ui/StatBadge.astro';
+import Tag from '../components/ui/Tag.astro';
 import { db } from '../db/client';
 import {
   bookmarks,
@@ -37,12 +41,14 @@ import {
   projects,
 } from '../db/schema';
 import Layout from '../layouts/Layout.astro';
+import { STATUS_LABELS, statusBadgeStyle } from '../lib/projectStatus';
 
 // Data-driven; must run per-request. The project is already `output: 'server'`,
 // this is belt-and-braces against a future static flip (mirrors /projects).
 export const prerender = false;
 
 const FEATURED_LIMIT = 4;
+const POPULAR_PAGE_SIZE = 30;
 const iconStyle = 'width:100%;height:100%;';
 const metaDescription =
   'Discover developer projects, share what you are building, and get feedback from the Arche Forge community.';
@@ -55,6 +61,11 @@ if (signOutResult && !signOutResult.error) {
 }
 
 const user = Astro.locals.user;
+
+// Clamp `page` to a positive integer; garbage (`abc`, `-3`, `0`, `2.5`) -> 1.
+// Drives the "Most Popular" section's pagination.
+const rawPage = Number.parseInt(Astro.url.searchParams.get('page') ?? '1', 10);
+let popularPage = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
 
 // --- Load stats + featured projects ----------------------------------------
 type FeaturedProject = {
@@ -78,6 +89,9 @@ let stats: { projects: number | null; builders: number | null; comments: number 
   comments: null,
 };
 let featured: FeaturedProject[] = [];
+let popular: FeaturedProject[] = [];
+let popularTotal = 0;
+let popularTotalPages = 1;
 let dbError = false;
 
 try {
@@ -91,20 +105,25 @@ try {
     techStack: projects.techStack,
     logoUrl: projects.logoUrl,
     externalUrl: projects.externalUrl,
-    likeCount: sql<number>`(
-      select count(*)::int from ${likes}
-      where ${likes.targetType} = 'project' and ${likes.targetId} = ${projects.id}
-    )`,
-    commentCount: sql<number>`(
-      select count(*)::int from ${comments}
-      where ${comments.targetType} = 'project' and ${comments.targetId} = ${projects.id}
-    )`,
+    // Correlated subqueries built via the query builder (not raw `sql` string
+    // interpolation): interpolating a bare `${column}` renders an unqualified
+    // column name, which is ambiguous when the subquery's own table has a
+    // same-named column (e.g. `comments.id` shadowing the intended
+    // `projects.id`, silently zeroing every comment count). The builder
+    // qualifies both sides (`"comments"."target_id" = "projects"."id"`).
+    likeCount: sql<number>`(${db
+      .select({ value: sql<number>`count(*)::int` })
+      .from(likes)
+      .where(and(eq(likes.targetType, 'project'), eq(likes.targetId, projects.id)))})`,
+    commentCount: sql<number>`(${db
+      .select({ value: sql<number>`count(*)::int` })
+      .from(comments)
+      .where(and(eq(comments.targetType, 'project'), eq(comments.targetId, projects.id)))})`,
     initialBookmarked: user
-      ? sql<boolean>`exists (
-          select 1 from ${bookmarks}
-          where ${bookmarks.userId} = ${user.id}
-            and ${bookmarks.projectId} = ${projects.id}
-        )`
+      ? sql<boolean>`exists (${db
+          .select({ value: sql`1` })
+          .from(bookmarks)
+          .where(and(eq(bookmarks.userId, user.id), eq(bookmarks.projectId, projects.id)))})`
       : sql<boolean>`false`,
   };
 
@@ -148,9 +167,43 @@ try {
     commentCount: Number(row.commentCount ?? 0),
     initialBookmarked: Boolean(row.initialBookmarked),
   }));
+
+  // --- Most Popular: paginated, ranked by view_count (same "trending" signal
+  // as the featured fallback above) ------------------------------------------
+  const [{ value: popularCount }] = await db
+    .select({ value: count() })
+    .from(projects)
+    .where(ne(projects.status, 'unpublished'));
+  popularTotal = Number(popularCount ?? 0);
+  popularTotalPages = Math.max(1, Math.ceil(popularTotal / POPULAR_PAGE_SIZE));
+  if (popularPage > popularTotalPages) popularPage = popularTotalPages;
+  const popularOffset = (popularPage - 1) * POPULAR_PAGE_SIZE;
+
+  const popularRows = await db
+    .select(featuredColumns)
+    .from(projects)
+    .where(ne(projects.status, 'unpublished'))
+    .orderBy(desc(projects.viewCount), desc(projects.createdAt))
+    .limit(POPULAR_PAGE_SIZE)
+    .offset(popularOffset);
+
+  popular = popularRows.map((row) => ({
+    ...row,
+    likeCount: Number(row.likeCount ?? 0),
+    commentCount: Number(row.commentCount ?? 0),
+    initialBookmarked: Boolean(row.initialBookmarked),
+  }));
 } catch (error) {
   console.error('[index] homepage query failed', error);
   dbError = true;
+}
+
+const popularRangeStart = popularTotal === 0 ? 0 : (popularPage - 1) * POPULAR_PAGE_SIZE + 1;
+const popularRangeEnd = Math.min(popularPage * POPULAR_PAGE_SIZE, popularTotal);
+
+/** Build a URL for the "Most Popular" pagination, keeping the anchor in view. */
+function popularPageHref(target: number): string {
+  return target > 1 ? `/?page=${target}#popular` : '/#popular';
 }
 
 /** Compact stat display: 1234 -> "1.2K+", small numbers stay exact, no DB -> "—". */
@@ -160,6 +213,15 @@ function formatStat(value: number | null): string {
   const thousands = value / 1000;
   const rounded = thousands >= 10 ? Math.floor(thousands) : Math.floor(thousands * 10) / 10;
   return `${rounded}K+`;
+}
+
+// Deterministic icon-tile color per project slug — mirrors <ProjectCard>'s
+// chip-color hash so the "Most Popular" list rows match the card palette.
+const CHIP_COLORS = ['#1a1035', '#2b2018', '#0f2a24', '#241a2e', '#12233a', '#2e1a1a'];
+function chipColorFor(slug: string): string {
+  let hash = 0;
+  for (let i = 0; i < slug.length; i += 1) hash = (hash * 31 + slug.charCodeAt(i)) >>> 0;
+  return CHIP_COLORS[hash % CHIP_COLORS.length];
 }
 ---
 
@@ -172,7 +234,7 @@ function formatStat(value: number | null): string {
     <meta property="og:description" content={metaDescription} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={new URL('/', Astro.url.origin).href} />
-    <meta property="og:image" content={new URL('/favicon.svg', Astro.url.origin).href} />
+    <meta property="og:image" content={new URL('/favicon-512.png', Astro.url.origin).href} />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="Arche Forge — Build. Share. Get Seen." />
     <meta name="twitter:description" content={metaDescription} />
@@ -261,48 +323,13 @@ function formatStat(value: number | null): string {
       </div>
 
       <div class="hero-art">
-        <!-- Placeholder pixel-art anvil. Final sprite is a follow-up (issue #14
-             "Out of scope"); tracked as a comment on the issue. -->
-        <svg
+        <img
           class="anvil"
-          viewBox="0 0 32 26"
-          role="img"
-          aria-label="Pixel-art anvil being struck by a hammer over glowing metal"
-          shape-rendering="crispEdges"
-        >
-          <!-- sparks -->
-          <rect x="14" y="1" width="1" height="1" fill="var(--accent-hover)" />
-          <rect x="18" y="0" width="1" height="1" fill="var(--accent)" />
-          <rect x="11" y="3" width="1" height="1" fill="var(--accent)" />
-          <rect x="21" y="3" width="1" height="1" fill="var(--accent-hover)" />
-          <!-- hammer head -->
-          <rect x="19" y="2" width="8" height="3" fill="#3a3430" />
-          <rect x="19" y="2" width="8" height="1" fill="#4a423b" />
-          <!-- hammer handle -->
-          <rect x="24" y="5" width="2" height="2" fill="#6b5138" />
-          <rect x="25" y="7" width="2" height="2" fill="#5a442f" />
-          <rect x="26" y="9" width="2" height="2" fill="#6b5138" />
-          <!-- glowing billet on the anvil face -->
-          <rect x="12" y="7" width="8" height="3" fill="var(--accent)" />
-          <rect x="13" y="8" width="6" height="1" fill="var(--accent-hover)" />
-          <!-- anvil top face -->
-          <rect x="6" y="10" width="19" height="3" fill="#2a2622" />
-          <rect x="6" y="10" width="19" height="1" fill="#3a3430" />
-          <!-- horn -->
-          <rect x="2" y="11" width="4" height="2" fill="#2a2622" />
-          <rect x="1" y="11" width="1" height="1" fill="#2a2622" />
-          <!-- step / cutting table -->
-          <rect x="23" y="11" width="3" height="2" fill="#241f1b" />
-          <!-- waist -->
-          <rect x="12" y="13" width="8" height="4" fill="#201c19" />
-          <rect x="12" y="13" width="1" height="4" fill="#2a2622" />
-          <!-- base -->
-          <rect x="8" y="17" width="16" height="3" fill="#2a2622" />
-          <rect x="6" y="20" width="20" height="3" fill="#241f1b" />
-          <rect x="6" y="20" width="20" height="1" fill="#312b26" />
-          <!-- ground shadow -->
-          <rect x="4" y="23" width="24" height="1" fill="#161412" />
-        </svg>
+          src="/logo.png"
+          width="512"
+          height="440"
+          alt="Pixel-art anvil being struck by a hammer over glowing metal"
+        />
 
         <CornerBracket size={16} class="hero-callout">
           <p class="hero-callout-text">FORGE YOUR IDEAS.<br />SHAPE THE FUTURE.</p>
@@ -349,6 +376,100 @@ function formatStat(value: number | null): string {
           <div class="featured-empty">
             <p>{dbError ? 'Projects are unavailable right now.' : 'No featured projects yet.'}</p>
             <a href="/projects">Browse all projects &rsaquo;</a>
+          </div>
+        )
+      }
+    </section>
+
+    <!-- 4. MOST POPULAR -->
+    <section class="popular" id="popular">
+      <div class="popular-head">
+        <h2 class="popular-title">
+          <span class="popular-arrow" aria-hidden="true">▲</span> MOST POPULAR
+        </h2>
+      </div>
+
+      {
+        popular.length > 0 ? (
+          <>
+            <ol class="popular-list" start={popularRangeStart}>
+              {popular.map((project, i) => (
+                <li class="popular-row">
+                  <span class="popular-rank">{popularRangeStart + i}</span>
+                  <a class="popular-main" href={`/projects/${project.slug}`}>
+                    <span class="popular-icon" style={`background-color: ${chipColorFor(project.slug)};`}>
+                      {project.logoUrl ? (
+                        <img src={project.logoUrl} alt="" width="32" height="32" loading="lazy" decoding="async" />
+                      ) : (
+                        <span class="popular-initial">{(project.title.trim()[0] ?? '?').toUpperCase()}</span>
+                      )}
+                    </span>
+                    <span class="popular-info">
+                      <span class="popular-name">{project.title}</span>
+                      <span class="popular-desc">{project.description}</span>
+                    </span>
+                  </a>
+                  <span class="popular-tags">
+                    <Tag>{project.category}</Tag>
+                    <span
+                      class="popular-status"
+                      data-status={project.status}
+                      style={statusBadgeStyle(project.status)}
+                    >
+                      {STATUS_LABELS[project.status]}
+                    </span>
+                  </span>
+                  <span class="popular-stats">
+                    <StatBadge variant="inline" value={project.likeCount}>
+                      <Fragment slot="icon">
+                        <svg viewBox="0 0 24 24" style={iconStyle} fill="none" stroke="currentColor" stroke-width="1.5">
+                          <path
+                            d="M12 2l2.9 6.5 7.1.6-5.4 4.7 1.6 7-6.2-3.8-6.2 3.8 1.6-7-5.4-4.7 7.1-.6z"
+                            stroke-linejoin="round"
+                          />
+                        </svg>
+                      </Fragment>
+                    </StatBadge>
+                    <StatBadge variant="inline" value={project.commentCount}>
+                      <Fragment slot="icon">
+                        <svg viewBox="0 0 24 24" style={iconStyle} fill="none" stroke="currentColor" stroke-width="1.5">
+                          <path d="M21 11.5a8.5 8.5 0 01-8.5 8.5H4l2.4-3.6A8.5 8.5 0 1121 11.5z" stroke-linejoin="round" />
+                        </svg>
+                      </Fragment>
+                    </StatBadge>
+                  </span>
+                </li>
+              ))}
+            </ol>
+
+            <nav class="pagination" aria-label="Most Popular pagination">
+              {popularPage > 1 ? (
+                <a class="page-link" href={popularPageHref(popularPage - 1)} rel="prev">
+                  ‹ Prev
+                </a>
+              ) : (
+                <span class="page-link is-disabled">‹ Prev</span>
+              )}
+
+              <span class="page-status">
+                Page {popularPage} of {popularTotalPages}
+                <span class="page-range">
+                  ({popularRangeStart}–{popularRangeEnd} of {popularTotal})
+                </span>
+              </span>
+
+              {popularPage < popularTotalPages ? (
+                <a class="page-link" href={popularPageHref(popularPage + 1)} rel="next">
+                  Next ›
+                </a>
+              ) : (
+                <span class="page-link is-disabled">Next ›</span>
+              )}
+            </nav>
+          </>
+        ) : (
+          <div class="popular-empty">
+            <p>{dbError ? 'Projects are unavailable right now.' : 'No projects yet.'}</p>
           </div>
         )
       }
@@ -475,7 +596,6 @@ function formatStat(value: number | null): string {
     width: 100%;
     max-width: 340px;
     height: auto;
-    image-rendering: pixelated;
   }
 
   .hero-callout-text {
@@ -560,6 +680,227 @@ function formatStat(value: number | null): string {
 
   .featured-empty a:hover {
     color: var(--accent-hover);
+  }
+
+  /* --- most popular --- */
+  .popular {
+    padding-top: 40px;
+    margin-top: 56px;
+    border-top: 1px dotted var(--surface-border);
+  }
+
+  .popular-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .popular-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 16px;
+    line-height: 1.4;
+    color: var(--text-primary);
+  }
+
+  .popular-arrow {
+    color: var(--accent);
+  }
+
+  .popular-list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px dotted var(--surface-border);
+  }
+
+  .popular-row {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 20px;
+    padding: 14px 0;
+    border-bottom: 1px dotted var(--surface-border);
+  }
+
+  .popular-rank {
+    font-family: var(--font-display);
+    font-size: 13px;
+    color: var(--text-secondary);
+    text-align: right;
+  }
+
+  .popular-main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .popular-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-sm);
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .popular-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .popular-initial {
+    font-family: var(--font-display);
+    font-size: 13px;
+    color: var(--text-primary);
+  }
+
+  .popular-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .popular-name {
+    font-family: var(--font-display);
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--text-primary);
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+
+  .popular-main:hover .popular-name {
+    color: var(--accent);
+  }
+
+  .popular-desc {
+    font-family: var(--font-body);
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .popular-tags {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .popular-status {
+    display: inline-flex;
+    align-items: center;
+    border: 1px var(--badge-border-style, solid) var(--badge-border, var(--accent));
+    border-radius: var(--radius-sm);
+    background-color: var(--badge-bg, transparent);
+    color: var(--badge-fg, var(--accent));
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .popular-stats {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  @media (max-width: 720px) {
+    .popular-row {
+      grid-template-columns: 24px minmax(0, 1fr);
+      row-gap: 10px;
+    }
+
+    .popular-tags,
+    .popular-stats {
+      grid-column: 2;
+    }
+
+    .popular-desc {
+      white-space: normal;
+    }
+  }
+
+  .popular-empty {
+    border: 1px dashed var(--surface-border);
+    border-radius: var(--radius);
+    padding: 48px 24px;
+    text-align: center;
+    font-family: var(--font-body);
+    font-size: 14px;
+    color: var(--text-secondary);
+  }
+
+  .popular-empty p {
+    margin: 0;
+  }
+
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 40px;
+    font-family: var(--font-body);
+    font-size: 13px;
+  }
+
+  .page-link {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    color: var(--accent);
+    text-decoration: none;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 8px 16px;
+  }
+
+  .page-link:hover {
+    border-color: var(--accent-hover);
+    color: var(--accent-hover);
+  }
+
+  .page-link.is-disabled {
+    border-color: var(--surface-border);
+    color: var(--text-secondary);
+    pointer-events: none;
+  }
+
+  .page-status {
+    color: var(--text-secondary);
+    letter-spacing: 0.04em;
+  }
+
+  .page-range {
+    margin-left: 6px;
+    opacity: 0.7;
   }
 
   @media (max-width: 900px) {

@@ -83,20 +83,24 @@ try {
       techStack: projects.techStack,
       logoUrl: projects.logoUrl,
       externalUrl: projects.externalUrl,
-      likeCount: sql<number>`(
-        select count(*)::int from ${likes}
-        where ${likes.targetType} = 'project' and ${likes.targetId} = ${projects.id}
-      )`,
-      commentCount: sql<number>`(
-        select count(*)::int from ${comments}
-        where ${comments.targetType} = 'project' and ${comments.targetId} = ${projects.id}
-      )`,
+      // Correlated subqueries via the query builder, not raw `sql` string
+      // interpolation: a bare `${column}` renders unqualified, which is
+      // ambiguous when the subquery's own table shares a column name with
+      // the outer one (e.g. `comments.id` shadowing `projects.id`, silently
+      // zeroing every comment count). The builder qualifies both sides.
+      likeCount: sql<number>`(${db
+        .select({ value: sql<number>`count(*)::int` })
+        .from(likes)
+        .where(and(eq(likes.targetType, 'project'), eq(likes.targetId, projects.id)))})`,
+      commentCount: sql<number>`(${db
+        .select({ value: sql<number>`count(*)::int` })
+        .from(comments)
+        .where(and(eq(comments.targetType, 'project'), eq(comments.targetId, projects.id)))})`,
       initialBookmarked: currentUser
-        ? sql<boolean>`exists (
-            select 1 from ${bookmarks}
-            where ${bookmarks.userId} = ${currentUser.id}
-              and ${bookmarks.projectId} = ${projects.id}
-          )`
+        ? sql<boolean>`exists (${db
+            .select({ value: sql`1` })
+            .from(bookmarks)
+            .where(and(eq(bookmarks.userId, currentUser.id), eq(bookmarks.projectId, projects.id)))})`
         : sql<boolean>`false`,
     })
     .from(projects)
