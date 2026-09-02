@@ -158,3 +158,18 @@ category pages, the homepage, and search. #101's PR failed CI on Biome-unformatt
 Drizzle-generated migration meta files (first migration since #80/#98 wired Biome into CI) —
 fixed directly on the branch rather than looping back to the worker.
 Refs: [milestone-sweep](domains/milestone-sweep/README.md) (updated), PR #103, #104, #100, #101.
+
+## 2026-09-02 · Navbar: all four links now go somewhere real · #product
+What: User reported "navbar clicking does not work." Root cause: `Layout.astro`'s `navHrefs`
+still had TESTING hardcoded to `#` even though `/testing` (#27) had existed for a while — fixed
+first (#105, PR #106), then the user asked to also fix UNFINISHED and ABOUT rather than leave
+them as placeholders. Built `/wip` (#107, PR #109), a real Unfinished Work Hub listing
+wip/seeking_testers projects with their latest progress-update snippet, mirroring
+`testing/index.astro`'s hub-page pattern; and `/about` (#108, PR #110), a static page adapting
+`docs/product.md`'s existing spec copy (tagline, who it's for, core features) rather than
+inventing new marketing content. Did this work directly rather than via milestone-sweep
+orchestration (reactive same-session bug fixing, not a backlog sweep) — filed a real issue for
+each fix first per CONTRIBUTING.md rather than committing straight to main (caught and reverted
+one accidental direct-to-main commit before it was pushed). All three PRs merged clean with
+green CI; final `npm run build` on merged main verified after each.
+Refs: #105, #106, #107, #109, #108, #110.
