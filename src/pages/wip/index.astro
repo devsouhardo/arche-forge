@@ -1,0 +1,465 @@
+---
+/**
+ * /wip — the Unfinished Work Hub landing page (GitHub issue #107).
+ *
+ * Lists every project currently in `wip` or `seeking_testers` status, each
+ * joined to its most recent `wip_updates` row (if any) for a progress-stage
+ * badge and body snippet, plus a total update count. Cards link to
+ * `/wip/<slug>` (#23), the per-project feedback thread. This mirrors the
+ * "hub" landing-page pattern established by `src/pages/testing/index.astro`
+ * rather than the generic filterable `/projects` browse page: a focused,
+ * unpaginated list surfacing the live/active subset.
+ *
+ * Ordered by most recent WIP activity — the latest update's `createdAt` when
+ * a project has one, else the project's own `createdAt` — so actively
+ * updated projects surface first.
+ */
+import { desc, inArray } from 'drizzle-orm';
+import Card from '../../components/ui/Card.astro';
+import Tag from '../../components/ui/Tag.astro';
+import { db } from '../../db/client';
+import { projects, wipUpdates } from '../../db/schema';
+import Layout from '../../layouts/Layout.astro';
+import { type ProjectStatus, STATUS_LABELS, statusBadgeStyle } from '../../lib/projectStatus';
+
+// Data-driven and must run per-request, matching every other listing page.
+export const prerender = false;
+
+const UNFINISHED_STATUSES = ['wip', 'seeking_testers'] as const satisfies readonly ProjectStatus[];
+
+// Deterministic icon-tile color per project, matching <ProjectCard> and
+// testing/index.astro so every listing surface feels like one system.
+const CHIP_COLORS = ['#1a1035', '#2b2018', '#0f2a24', '#241a2e', '#12233a', '#2e1a1a'];
+function chipColorFor(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  return CHIP_COLORS[hash % CHIP_COLORS.length];
+}
+
+const ABS_DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
+function relativeFrom(date: Date, now: Date = new Date()): string {
+  const seconds = Math.round((now.getTime() - date.getTime()) / 1000);
+  if (seconds < 60) return 'just now';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  const days = Math.round(hours / 24);
+  if (days < 30) return `${days} day${days === 1 ? '' : 's'} ago`;
+  const months = Math.round(days / 30);
+  if (months < 12) return `${months} month${months === 1 ? '' : 's'} ago`;
+  const years = Math.round(months / 12);
+  return `${years} year${years === 1 ? '' : 's'} ago`;
+}
+
+// --- Query -----------------------------------------------------------------
+// `loadError` lets the page degrade to a notice when there is no live database
+// (local dev / CI) instead of throwing a 500.
+interface UnfinishedProject {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  status: ProjectStatus;
+  logoUrl: string | null;
+  createdAt: Date;
+  updateCount: number;
+  latestUpdateBody: string | null;
+  latestUpdateStage: string | null;
+  latestUpdateAt: Date | null;
+}
+
+let unfinished: UnfinishedProject[] = [];
+let loadError = false;
+
+try {
+  const rows = await db
+    .select({
+      id: projects.id,
+      slug: projects.slug,
+      title: projects.title,
+      category: projects.category,
+      status: projects.status,
+      logoUrl: projects.logoUrl,
+      createdAt: projects.createdAt,
+    })
+    .from(projects)
+    .where(inArray(projects.status, UNFINISHED_STATUSES))
+    .orderBy(desc(projects.createdAt));
+
+  const projectIds = rows.map((row) => row.id);
+  const latestByProject = new Map<
+    string,
+    { body: string; progressStage: string; createdAt: Date }
+  >();
+  const countByProject = new Map<string, number>();
+
+  if (projectIds.length > 0) {
+    const updateRows = await db
+      .select({
+        projectId: wipUpdates.projectId,
+        body: wipUpdates.body,
+        progressStage: wipUpdates.progressStage,
+        createdAt: wipUpdates.createdAt,
+      })
+      .from(wipUpdates)
+      .where(inArray(wipUpdates.projectId, projectIds))
+      .orderBy(desc(wipUpdates.createdAt), desc(wipUpdates.id));
+
+    for (const row of updateRows) {
+      countByProject.set(row.projectId, (countByProject.get(row.projectId) ?? 0) + 1);
+      // `updateRows` is already ordered newest-first, so the first row seen
+      // per project is its latest update.
+      if (!latestByProject.has(row.projectId)) {
+        latestByProject.set(row.projectId, {
+          body: row.body,
+          progressStage: row.progressStage,
+          createdAt: row.createdAt,
+        });
+      }
+    }
+  }
+
+  unfinished = rows
+    .map((row) => {
+      const latest = latestByProject.get(row.id) ?? null;
+      return {
+        ...row,
+        status: row.status as ProjectStatus,
+        updateCount: countByProject.get(row.id) ?? 0,
+        latestUpdateBody: latest?.body ?? null,
+        latestUpdateStage: latest?.progressStage ?? null,
+        latestUpdateAt: latest?.createdAt ?? null,
+      };
+    })
+    .sort((a, b) => {
+      const aActivity = a.latestUpdateAt ?? a.createdAt;
+      const bActivity = b.latestUpdateAt ?? b.createdAt;
+      return bActivity.getTime() - aActivity.getTime();
+    });
+} catch (error) {
+  console.error('[wip/index] query failed', error);
+  loadError = true;
+}
+
+const now = new Date();
+
+// --- SEO -----------------------------------------------------------------
+const pageTitle = 'Unfinished Work Hub · Arche Forge';
+const metaDescription =
+  'Browse projects in progress on Arche Forge — WIP and seeking-testers builds looking for ' +
+  'community feedback on their latest update.';
+---
+
+<Layout title={pageTitle} activeLink="UNFINISHED">
+  <Fragment slot="head">
+    <meta name="description" content={metaDescription} />
+    <meta name="robots" content="index,follow" />
+
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={metaDescription} />
+    <meta property="og:type" content="website" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={metaDescription} />
+  </Fragment>
+
+  <div class="page">
+    <header class="page-head">
+      <h1 class="page-title">UNFINISHED WORK HUB</h1>
+      <p class="page-sub">
+        {
+          loadError
+            ? 'Projects in progress'
+            : `${unfinished.length} project${unfinished.length === 1 ? '' : 's'} in progress, looking for feedback`
+        }
+      </p>
+    </header>
+
+    {
+      loadError ? (
+        <p class="notice">Could not load in-progress projects right now. Try again shortly.</p>
+      ) : unfinished.length === 0 ? (
+        <div class="empty">
+          <p class="empty-title">NOTHING UNFINISHED RIGHT NOW</p>
+          <p class="empty-body">
+            No projects are marked WIP or Seeking Testers at the moment. Check back soon, or
+            {' '}
+            <a href="/projects">browse projects</a> in the meantime.
+          </p>
+        </div>
+      ) : (
+        <ul class="unfinished-list">
+          {unfinished.map((project) => (
+            <li>
+              <a class="unfinished-link" href={`/wip/${project.slug}`}>
+                <Card class="unfinished-card">
+                  <div class="unfinished-head">
+                    <div
+                      class="unfinished-icon"
+                      style={`background-color: ${chipColorFor(project.slug)};`}
+                    >
+                      {project.logoUrl ? (
+                        <img src={project.logoUrl} alt="" loading="lazy" />
+                      ) : (
+                        <span class="unfinished-initial">
+                          {(project.title.trim()[0] ?? '?').toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+                    <div class="unfinished-heading">
+                      <h2 class="unfinished-title">{project.title}</h2>
+                      <div class="unfinished-tags">
+                        <Tag>{project.category}</Tag>
+                        <span
+                          class="unfinished-status"
+                          data-status={project.status}
+                          style={statusBadgeStyle(project.status)}
+                        >
+                          {STATUS_LABELS[project.status]}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {project.latestUpdateBody ? (
+                    <>
+                      <p class="unfinished-stage">{project.latestUpdateStage}</p>
+                      <p class="unfinished-snippet">{project.latestUpdateBody}</p>
+                    </>
+                  ) : (
+                    <p class="unfinished-snippet unfinished-snippet-empty">
+                      No progress updates posted yet.
+                    </p>
+                  )}
+
+                  <div class="unfinished-divider" />
+
+                  <p class="unfinished-meta">
+                    {project.updateCount} update{project.updateCount === 1 ? '' : 's'}
+                    {project.latestUpdateAt && (
+                      <>
+                        {' '}
+                        · last{' '}
+                        <time datetime={project.latestUpdateAt.toISOString()}>
+                          {ABS_DATE.format(project.latestUpdateAt)}
+                        </time>{' '}
+                        ({relativeFrom(project.latestUpdateAt, now)})
+                      </>
+                    )}
+                  </p>
+                </Card>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </div>
+</Layout>
+
+<style>
+  .page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 64px 32px 96px;
+  }
+
+  .page-head {
+    margin-bottom: 32px;
+  }
+
+  .page-title {
+    font-family: var(--font-display);
+    font-size: 24px;
+    line-height: 1.4;
+    margin: 0;
+  }
+
+  .page-sub {
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin: 12px 0 0;
+  }
+
+  .unfinished-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 20px;
+  }
+
+  .unfinished-link {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .unfinished-card {
+    height: 100%;
+    transition: border-color 0.12s ease;
+  }
+
+  .unfinished-link:hover .unfinished-card {
+    border-color: var(--accent);
+  }
+
+  .unfinished-head {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .unfinished-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius);
+    flex-shrink: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .unfinished-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .unfinished-initial {
+    font-family: var(--font-display);
+    font-size: 16px;
+    color: var(--text-primary);
+  }
+
+  .unfinished-heading {
+    min-width: 0;
+  }
+
+  .unfinished-title {
+    font-family: var(--font-display);
+    font-size: 15px;
+    line-height: 1.4;
+    margin: 0 0 8px;
+    color: var(--text-primary);
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+
+  .unfinished-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /*
+   * Status pill. Colour comes from the `--badge-*` custom properties set
+   * inline by `statusBadgeStyle()` (src/lib/projectStatus.ts) — same mapping
+   * used by <ProjectCard> and the project detail page, so the treatment
+   * stays consistent across every surface.
+   */
+  .unfinished-status {
+    display: inline-flex;
+    align-items: center;
+    border: 1px var(--badge-border-style, solid) var(--badge-border, var(--accent));
+    border-radius: var(--radius-sm);
+    background-color: var(--badge-bg, transparent);
+    color: var(--badge-fg, var(--accent));
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .unfinished-stage {
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 14px 0 6px;
+  }
+
+  .unfinished-snippet {
+    font-family: var(--font-body);
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .unfinished-snippet-empty {
+    margin-top: 14px;
+    font-style: italic;
+  }
+
+  .unfinished-divider {
+    border-top: 1px dotted var(--surface-border);
+    margin: 16px 0 12px;
+  }
+
+  .unfinished-meta {
+    font-family: var(--font-body);
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin: 0;
+  }
+
+  .empty {
+    border: 1px dashed var(--surface-border);
+    border-radius: var(--radius);
+    background-color: var(--surface);
+    padding: 56px 32px;
+    text-align: center;
+  }
+
+  .empty-title {
+    font-family: var(--font-display);
+    font-size: 15px;
+    margin: 0 0 12px;
+  }
+
+  .empty-body {
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    margin: 0;
+    max-width: 480px;
+    margin-inline: auto;
+  }
+
+  .empty-body a {
+    color: var(--accent);
+  }
+
+  .notice {
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--text-secondary);
+    border: 1px dashed var(--surface-border);
+    border-radius: var(--radius);
+    padding: 24px;
+    text-align: center;
+  }
+
+  @media (max-width: 640px) {
+    .page {
+      padding: 48px 20px 72px;
+    }
+  }
+</style>
