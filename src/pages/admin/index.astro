@@ -137,7 +137,8 @@ try {
       row.projectStatus === 'released' ||
       row.projectStatus === 'beta' ||
       row.projectStatus === 'wip' ||
-      row.projectStatus === 'seeking_testers'
+      row.projectStatus === 'seeking_testers' ||
+      row.projectStatus === 'unpublished'
         ? (row.projectStatus as ProjectStatus)
         : null;
 

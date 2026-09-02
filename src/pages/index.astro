@@ -22,7 +22,7 @@
  * closest first-class handle on "people".)
  */
 import { actions } from 'astro:actions';
-import { count, desc, eq, sql } from 'drizzle-orm';
+import { and, count, desc, eq, ne, sql } from 'drizzle-orm';
 import ProjectCard from '../components/ProjectCard.astro';
 import Button from '../components/ui/Button.astro';
 import CornerBracket from '../components/ui/CornerBracket.astro';
@@ -114,13 +114,13 @@ try {
     [{ value: commentCount }],
     flaggedRows,
   ] = await Promise.all([
-    db.select({ value: count() }).from(projects),
+    db.select({ value: count() }).from(projects).where(ne(projects.status, 'unpublished')),
     db.select({ value: count() }).from(profiles),
     db.select({ value: count() }).from(comments),
     db
       .select(featuredColumns)
       .from(projects)
-      .where(eq(projects.isFeatured, true))
+      .where(and(ne(projects.status, 'unpublished'), eq(projects.isFeatured, true)))
       .orderBy(desc(projects.viewCount), desc(projects.createdAt))
       .limit(FEATURED_LIMIT),
   ]);
@@ -137,6 +137,7 @@ try {
     rows = await db
       .select(featuredColumns)
       .from(projects)
+      .where(ne(projects.status, 'unpublished'))
       .orderBy(desc(projects.viewCount), desc(projects.createdAt))
       .limit(FEATURED_LIMIT);
   }

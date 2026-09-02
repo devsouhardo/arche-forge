@@ -8,14 +8,15 @@
  * unknown filter values are ignored rather than erroring. `tech` matches either
  * a `tech_stack` entry or a linked tag name (`tags` joined via `project_tags`).
  */
-import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import ProjectCard from '../../components/ProjectCard.astro';
 import { db } from '../../db/client';
 import {
   bookmarks,
   comments,
   likes,
-  projectStatusValues,
+  type projectStatusValues,
+  projectSubmissionStatusValues,
   projects,
   projectTags,
   tags,
@@ -35,6 +36,7 @@ const STATUS_LABELS: Record<(typeof projectStatusValues)[number], string> = {
   beta: 'Beta',
   wip: 'WIP',
   seeking_testers: 'Seeking Testers',
+  unpublished: 'Unpublished',
 };
 
 // --- Read + validate query params -------------------------------------------
@@ -44,14 +46,14 @@ const category = searchParams.get('category')?.trim() || undefined;
 const tech = searchParams.get('tech')?.trim() || undefined;
 
 const rawStatus = searchParams.get('status')?.trim() || undefined;
-const status = projectStatusValues.find((value) => value === rawStatus);
+const status = projectSubmissionStatusValues.find((value) => value === rawStatus);
 
 // Clamp `page` to a positive integer; garbage (`abc`, `-3`, `0`, `2.5`) -> 1.
 const rawPage = Number.parseInt(searchParams.get('page') ?? '1', 10);
 let page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
 
 // --- Build the composed WHERE ---------------------------------------------------
-const filters = [];
+const filters = [ne(projects.status, 'unpublished')];
 if (category) filters.push(eq(projects.category, category));
 if (status) filters.push(eq(projects.status, status));
 if (tech) {
@@ -167,6 +169,7 @@ try {
   const categoryRows = await db
     .selectDistinct({ category: projects.category })
     .from(projects)
+    .where(ne(projects.status, 'unpublished'))
     .orderBy(projects.category);
   categories = categoryRows.map((row) => row.category);
 } catch (error) {
@@ -232,7 +235,7 @@ function pageHref(target: number): string {
         <select name="status">
           <option value="">All</option>
           {
-            projectStatusValues.map((value) => (
+            projectSubmissionStatusValues.map((value) => (
               <option value={value} selected={value === status}>
                 {STATUS_LABELS[value]}
               </option>

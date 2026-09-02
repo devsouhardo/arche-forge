@@ -3,7 +3,7 @@
  * Creator profile — public profile details and submitted projects, with a
  * private bookmarks tab for the signed-in owner of the profile.
  */
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import FollowButton from '../../components/islands/FollowButton.tsx';
 import ProjectCard from '../../components/ProjectCard.astro';
 import { db } from '../../db/client';
@@ -132,7 +132,7 @@ try {
     const projectRows = await db
       .select(projectSelection)
       .from(projects)
-      .where(eq(projects.ownerId, profile.userId))
+      .where(and(eq(projects.ownerId, profile.userId), ne(projects.status, 'unpublished')))
       .orderBy(desc(projects.createdAt));
     submittedProjects = await withTags(projectRows);
 

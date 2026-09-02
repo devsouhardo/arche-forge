@@ -1,7 +1,13 @@
 import { actions } from 'astro:actions';
 import { useState } from 'react';
 
-export const PROJECT_STATUSES = ['released', 'beta', 'wip', 'seeking_testers'] as const;
+export const PROJECT_STATUSES = [
+  'released',
+  'beta',
+  'wip',
+  'seeking_testers',
+  'unpublished',
+] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
 export interface AdminReport {
@@ -27,6 +33,7 @@ const STATUS_LABELS: Record<ProjectStatus, string> = {
   beta: 'Beta',
   wip: 'WIP',
   seeking_testers: 'Seeking Testers',
+  unpublished: 'Unpublished',
 };
 
 function formatDate(value: string): string {
@@ -206,12 +213,9 @@ export default function AdminModerationQueue({ initialReports }: Props) {
                               className="action-button danger"
                               disabled={pending !== null}
                               onClick={() => {
-                                // The current project model has no separate unpublished
-                                // status. WIP is the least destructive moderation flag;
-                                // removing it from featured also prevents promotion.
                                 void flagProject(
                                   report,
-                                  'wip',
+                                  'unpublished',
                                   false,
                                   'Project unpublished and unfeatured.',
                                 );

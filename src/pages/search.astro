@@ -18,7 +18,7 @@
  *  - DB unreachable     -> same empty state (the query falls into the catch);
  *                          the page never throws a 500
  */
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import ProjectCard from '../components/ProjectCard.astro';
 import { db } from '../db/client';
 import {
@@ -102,16 +102,19 @@ if (hasQuery) {
       })
       .from(projects)
       .where(
-        sql`(
-          ${projects.title} ilike ${pattern} escape '\\'
-          or ${projects.description} ilike ${pattern} escape '\\'
-          or exists (
-            select 1 from ${projectTags} pt
-            join ${tags} tg on tg.id = pt.tag_id
-            where pt.project_id = ${projects.id}
-              and tg.name ilike ${pattern} escape '\\'
-          )
-        )`,
+        and(
+          ne(projects.status, 'unpublished'),
+          sql`(
+            ${projects.title} ilike ${pattern} escape '\\'
+            or ${projects.description} ilike ${pattern} escape '\\'
+            or exists (
+              select 1 from ${projectTags} pt
+              join ${tags} tg on tg.id = pt.tag_id
+              where pt.project_id = ${projects.id}
+                and tg.name ilike ${pattern} escape '\\'
+            )
+          )`,
+        ),
       )
       .orderBy(projects.title)
       .limit(RESULT_LIMIT);

@@ -19,7 +19,19 @@ import {
 // by id (uuid) without a Drizzle-level FK constraint, since Neon Auth's table
 // isn't part of this schema.
 
-export const projectStatusValues = ['released', 'beta', 'wip', 'seeking_testers'] as const;
+export const projectStatusValues = [
+  'released',
+  'beta',
+  'wip',
+  'seeking_testers',
+  'unpublished',
+] as const;
+export const projectSubmissionStatusValues = [
+  'released',
+  'beta',
+  'wip',
+  'seeking_testers',
+] as const;
 export const testRequestStatusValues = ['open', 'closed'] as const;
 export const reportStatusValues = ['open', 'resolved'] as const;
 export const commentTargetTypeValues = ['project', 'wip_update'] as const;
@@ -66,6 +78,10 @@ export const projects = pgTable(
   (table) => [
     index('projects_status_idx').on(table.status),
     index('projects_category_idx').on(table.category),
+    check(
+      'projects_status_check',
+      sql`${table.status} in (${sql.raw(projectStatusValues.map((value) => `'${value}'`).join(', '))})`,
+    ),
   ],
 );
 
