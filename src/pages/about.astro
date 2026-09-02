@@ -7,8 +7,6 @@
  * directly rather than inventing new marketing content: the tagline, what it
  * is, who it's for, and the core feature list.
  */
-import Button from '../components/ui/Button.astro';
-import Card from '../components/ui/Card.astro';
 import Layout from '../layouts/Layout.astro';
 
 const pageTitle = 'About · Arche Forge';
@@ -67,57 +65,53 @@ const FEATURES = [
   </Fragment>
 
   <div class="page">
-    <section class="intro">
-      <p class="kicker">ABOUT ARCHE FORGE</p>
-      <h1 class="tagline">BUILD.<br />SHARE.<br /><span class="accent">GET SEEN.</span></h1>
-      <p class="lede">
-        A discovery and collaboration platform for developers, not a code host. You already have
-        GitHub for code — Arche Forge is where you send people once it's built (or half-built),
-        to get an audience, feedback, and testers, with a backlink to the real thing.
-      </p>
-      <div class="intro-cta">
-        <Button variant="primary" href="/projects" showArrow>Explore Projects</Button>
-        <Button variant="secondary" href="/submit">Submit a Project</Button>
-      </div>
-    </section>
+    <div class="content">
+      <section class="intro">
+        <p class="kicker">ABOUT ARCHE FORGE</p>
+        <h1 class="tagline">BUILD.<br />SHARE.<br /><span class="accent">GET SEEN.</span></h1>
+        <p class="lede">
+          A discovery and collaboration platform for developers, not a code host. You already
+          have GitHub for code — Arche Forge is where you send people once it's built (or
+          half-built), to get an audience, feedback, and testers, with a backlink to the real
+          thing.
+        </p>
+        <div class="intro-links">
+          <a class="text-link" href="/projects">Explore Projects &rarr;</a>
+          <a class="text-link" href="/submit">Submit a Project &rarr;</a>
+        </div>
+      </section>
 
-    <div class="divider" />
+      <div class="divider" />
 
-    <section class="who">
-      <h2 class="section-title">WHO IT'S FOR</h2>
-      <div class="who-grid">
-        <Card class="who-card">
-          <h3 class="who-title">Builders</h3>
-          <p class="who-body">
-            Indie devs, hobbyists, and students shipping side projects who want visibility,
-            feedback, and testers they don't already have.
-          </p>
-        </Card>
-        <Card class="who-card">
-          <h3 class="who-title">Explorers</h3>
-          <p class="who-body">
-            Developers browsing for interesting tools and apps to use, or for projects worth
-            testing and commenting on. Often the same people as Builders, wearing a different hat.
-          </p>
-        </Card>
-      </div>
-    </section>
+      <section class="who">
+        <h2 class="section-title">Who it's for</h2>
+        <p class="body-text">
+          <strong>Builders</strong> — indie devs, hobbyists, and students shipping side projects
+          who want visibility, feedback, and testers they don't already have.
+        </p>
+        <p class="body-text">
+          <strong>Explorers</strong> — developers browsing for interesting tools and apps to use,
+          or for projects worth testing and commenting on. Often the same people as Builders,
+          wearing a different hat.
+        </p>
+      </section>
 
-    <div class="divider" />
+      <div class="divider" />
 
-    <section class="features">
-      <h2 class="section-title">CORE FEATURES</h2>
-      <div class="features-grid">
-        {
-          FEATURES.map((feature) => (
-            <Card class="feature-card">
-              <h3 class="feature-title">{feature.title}</h3>
-              <p class="feature-body">{feature.body}</p>
-            </Card>
-          ))
-        }
-      </div>
-    </section>
+      <section class="features">
+        <h2 class="section-title">Core features</h2>
+        <dl class="feature-list">
+          {
+            FEATURES.map((feature) => (
+              <div class="feature-row">
+                <dt>{feature.title}</dt>
+                <dd>{feature.body}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </section>
+    </div>
   </div>
 </Layout>
 
@@ -126,10 +120,13 @@ const FEATURES = [
     max-width: 1200px;
     margin: 0 auto;
     padding: 64px 32px 96px;
+    display: flex;
+    justify-content: center;
   }
 
-  .intro {
-    max-width: 720px;
+  .content {
+    width: 100%;
+    max-width: 640px;
   }
 
   .kicker {
@@ -161,10 +158,22 @@ const FEATURES = [
     margin: 0 0 28px;
   }
 
-  .intro-cta {
+  .intro-links {
     display: flex;
-    gap: 16px;
+    gap: 24px;
     flex-wrap: wrap;
+  }
+
+  .text-link {
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .text-link:hover {
+    text-decoration: underline;
   }
 
   .divider {
@@ -174,49 +183,56 @@ const FEATURES = [
 
   .section-title {
     font-family: var(--font-display);
-    font-size: 18px;
+    font-size: 16px;
     line-height: 1.4;
-    margin: 0 0 28px;
-  }
-
-  .who-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 20px;
-  }
-
-  .who-title {
-    font-family: var(--font-display);
-    font-size: 14px;
     text-transform: uppercase;
-    color: var(--accent);
-    margin: 0 0 12px;
+    margin: 0 0 24px;
   }
 
-  .who-body {
+  .body-text {
     font-family: var(--font-body);
     font-size: 13px;
     line-height: 1.7;
     color: var(--text-secondary);
+    margin: 0 0 16px;
+  }
+
+  .body-text:last-child {
+    margin-bottom: 0;
+  }
+
+  .body-text strong {
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .feature-list {
     margin: 0;
   }
 
-  .features-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 20px;
+  .feature-row {
+    padding: 14px 0;
+    border-top: 1px dotted var(--surface-border);
   }
 
-  .feature-title {
-    font-family: var(--font-display);
+  .feature-row:first-child {
+    border-top: none;
+    padding-top: 0;
+  }
+
+  .feature-row:last-child {
+    padding-bottom: 0;
+  }
+
+  .feature-list dt {
+    font-family: var(--font-body);
     font-size: 13px;
-    line-height: 1.4;
-    text-transform: uppercase;
-    margin: 0 0 12px;
+    font-weight: 500;
     color: var(--text-primary);
+    margin: 0 0 4px;
   }
 
-  .feature-body {
+  .feature-list dd {
     font-family: var(--font-body);
     font-size: 13px;
     line-height: 1.6;
