@@ -1,0 +1,236 @@
+---
+/**
+ * /about — static About page (GitHub issue #108).
+ *
+ * No DB query, no mockup exists for this page yet (it wasn't in the original
+ * plan's page list), so this adapts `docs/product.md`'s existing spec copy
+ * directly rather than inventing new marketing content: the tagline, what it
+ * is, who it's for, and the core feature list.
+ */
+import Button from '../components/ui/Button.astro';
+import Card from '../components/ui/Card.astro';
+import Layout from '../layouts/Layout.astro';
+
+const pageTitle = 'About · Arche Forge';
+const metaDescription =
+  'Arche Forge is a discovery and collaboration platform for developers — showcase a project, ' +
+  'get feedback on unfinished work, and find testers before you ship.';
+
+const FEATURES = [
+  {
+    title: 'Project Showcase',
+    body: 'Submit a project with metadata, screenshots, tags, and a link back to the live site or repo. Status reflects reality: Released, Beta, WIP, or Seeking Testers.',
+  },
+  {
+    title: 'Discovery Engine',
+    body: 'Browse by category or tech stack, search, and surface featured and trending projects.',
+  },
+  {
+    title: 'WIP Feedback Hub',
+    body: 'Post unfinished work, get community comments and suggestions, and track progress over time via update posts.',
+  },
+  {
+    title: 'Testing Hub',
+    body: 'Request testers for a project. Community members claim a test request and file bug or UX reports back to the owner.',
+  },
+  {
+    title: 'Creator Profiles',
+    body: "A builder's portfolio: their submitted projects, feedback given, testing participation, and reputation.",
+  },
+  {
+    title: 'Community Layer',
+    body: 'Comments, likes, bookmarks, and follows tie the whole platform together.',
+  },
+  {
+    title: 'Reputation',
+    body: 'A score reflecting contribution — projects shipped, feedback given, tests completed — visible on every profile.',
+  },
+  {
+    title: 'Analytics',
+    body: 'Per-project views, click-throughs, and feedback/testing stats. Owner-facing, not public.',
+  },
+] as const;
+---
+
+<Layout title={pageTitle} activeLink="ABOUT">
+  <Fragment slot="head">
+    <meta name="description" content={metaDescription} />
+    <meta name="robots" content="index,follow" />
+
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={metaDescription} />
+    <meta property="og:type" content="website" />
+
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={metaDescription} />
+  </Fragment>
+
+  <div class="page">
+    <section class="intro">
+      <p class="kicker">ABOUT ARCHE FORGE</p>
+      <h1 class="tagline">BUILD.<br />SHARE.<br /><span class="accent">GET SEEN.</span></h1>
+      <p class="lede">
+        A discovery and collaboration platform for developers, not a code host. You already have
+        GitHub for code — Arche Forge is where you send people once it's built (or half-built),
+        to get an audience, feedback, and testers, with a backlink to the real thing.
+      </p>
+      <div class="intro-cta">
+        <Button variant="primary" href="/projects" showArrow>Explore Projects</Button>
+        <Button variant="secondary" href="/submit">Submit a Project</Button>
+      </div>
+    </section>
+
+    <div class="divider" />
+
+    <section class="who">
+      <h2 class="section-title">WHO IT'S FOR</h2>
+      <div class="who-grid">
+        <Card class="who-card">
+          <h3 class="who-title">Builders</h3>
+          <p class="who-body">
+            Indie devs, hobbyists, and students shipping side projects who want visibility,
+            feedback, and testers they don't already have.
+          </p>
+        </Card>
+        <Card class="who-card">
+          <h3 class="who-title">Explorers</h3>
+          <p class="who-body">
+            Developers browsing for interesting tools and apps to use, or for projects worth
+            testing and commenting on. Often the same people as Builders, wearing a different hat.
+          </p>
+        </Card>
+      </div>
+    </section>
+
+    <div class="divider" />
+
+    <section class="features">
+      <h2 class="section-title">CORE FEATURES</h2>
+      <div class="features-grid">
+        {
+          FEATURES.map((feature) => (
+            <Card class="feature-card">
+              <h3 class="feature-title">{feature.title}</h3>
+              <p class="feature-body">{feature.body}</p>
+            </Card>
+          ))
+        }
+      </div>
+    </section>
+  </div>
+</Layout>
+
+<style>
+  .page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 64px 32px 96px;
+  }
+
+  .intro {
+    max-width: 720px;
+  }
+
+  .kicker {
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 16px;
+  }
+
+  .tagline {
+    font-family: var(--font-display);
+    font-size: 32px;
+    line-height: 1.4;
+    margin: 0 0 24px;
+  }
+
+  .tagline .accent {
+    color: var(--accent);
+  }
+
+  .lede {
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--text-secondary);
+    margin: 0 0 28px;
+  }
+
+  .intro-cta {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .divider {
+    border-top: 1px dotted var(--surface-border);
+    margin: 56px 0;
+  }
+
+  .section-title {
+    font-family: var(--font-display);
+    font-size: 18px;
+    line-height: 1.4;
+    margin: 0 0 28px;
+  }
+
+  .who-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 20px;
+  }
+
+  .who-title {
+    font-family: var(--font-display);
+    font-size: 14px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 12px;
+  }
+
+  .who-body {
+    font-family: var(--font-body);
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text-secondary);
+    margin: 0;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 20px;
+  }
+
+  .feature-title {
+    font-family: var(--font-display);
+    font-size: 13px;
+    line-height: 1.4;
+    text-transform: uppercase;
+    margin: 0 0 12px;
+    color: var(--text-primary);
+  }
+
+  .feature-body {
+    font-family: var(--font-body);
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin: 0;
+  }
+
+  @media (max-width: 640px) {
+    .page {
+      padding: 48px 20px 72px;
+    }
+
+    .tagline {
+      font-size: 24px;
+    }
+  }
+</style>
